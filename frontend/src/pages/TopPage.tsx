@@ -587,7 +587,7 @@ function SignUp() {
         <div className="max-w-lg">
           <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-4xl">まずは無料で始めてください</h2>
           <p className="mt-5 text-[17px] leading-[1.9] text-ink-soft">
-            登録に必要なのはメールアドレスだけです。無料プランのまま使い続けることも、Proプランを試すこともできます。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。
+            登録に必要なのはメールアドレスだけです。無料プランのまま使い続けることも、Proプランを試すこともできます。お試しは、LINE公式アカウントとの連携が済んだ日から30日間無料です。
           </p>
           <ul className="mt-8 space-y-3 text-[16px]">
             {['登録は無料、メールアドレスだけで済みます', 'Proプランは連携が済んだ日から30日間無料です', '設定は管理画面の案内に沿って進められます'].map((t) => (

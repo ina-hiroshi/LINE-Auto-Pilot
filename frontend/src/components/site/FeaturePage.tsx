@@ -171,7 +171,7 @@ export default function FeaturePage({ slug, title, lead, hero, heroTry, wideHero
               <div className="mt-12 grid gap-8 md:grid-cols-2">
                 {[
                   { ...plans.free, label: 'Free', price: PLANS.free.price, note: '登録してすぐ使えます' },
-                  { ...plans.pro, label: 'Pro', price: PLANS.pro.price, note: '初回は30日間無料' },
+                  { ...plans.pro, label: 'Pro', price: PLANS.pro.price, note: '連携の日から30日間無料' },
                 ].map((p) => (
                   // 料金の見せ方は、トップページの料金カードと同じにそろえる
                   <Slip key={p.label} className="py-8">
