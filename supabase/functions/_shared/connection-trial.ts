@@ -1,0 +1,46 @@
+export const CONNECTION_WAIT_DAYS = 14
+export const TRIAL_DAYS_AFTER_CONNECT = 30
+export const WAITING_KEY = 'waiting_for_connection'
+export const STARTED_KEY = 'trial_started_at'
+
+const SECONDS_PER_DAY = 24 * 60 * 60
+
+type Subscription = {
+  metadata?: Record<string, string> | null
+  cancel_at?: number | null
+  trial_start?: number | null
+}
+
+export function buildWaitingSubscriptionData(nowSec: number) {
+  return {
+    // 解約期限より先に試用が終わると請求が発生するため、試用は期限の翌日までにする。
+    trial_end: nowSec + (CONNECTION_WAIT_DAYS + 1) * SECONDS_PER_DAY,
+    metadata: { [WAITING_KEY]: 'true' },
+    trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+  } as const
+}
+
+export function connectionDeadline(trialStartSec: number): number {
+  return trialStartSec + CONNECTION_WAIT_DAYS * SECONDS_PER_DAY
+}
+
+export function isWaitingForConnection(sub: Subscription): boolean {
+  return sub.metadata?.[WAITING_KEY] === 'true' && !hasStartedTrial(sub)
+}
+
+export function buildStartTrialUpdate(nowSec: number) {
+  return {
+    trial_end: nowSec + TRIAL_DAYS_AFTER_CONNECT * SECONDS_PER_DAY,
+    // Stripe では空文字を送ると予定していた解約を取り消せる。
+    cancel_at: '',
+    proration_behavior: 'none',
+    metadata: {
+      [WAITING_KEY]: 'false',
+      [STARTED_KEY]: new Date(nowSec * 1000).toISOString(),
+    },
+  } as const
+}
+
+export function hasStartedTrial(sub: Subscription): boolean {
+  return Boolean(sub.metadata?.[STARTED_KEY])
+}

@@ -1,8 +1,29 @@
 // Using Deno.serve instead of @std/http/server
 import { createClient } from '@supabase/supabase-js'
 import { stripe, Stripe } from '../_shared/stripe-client.ts'
+import {
+  connectionDeadline,
+  hasStartedTrial,
+  isWaitingForConnection,
+  WAITING_KEY,
+} from '../_shared/connection-trial.ts'
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+function getConnectionTrialProfileUpdate(subscription: Stripe.Subscription) {
+  const { status, metadata, cancel_at: cancelAt } = subscription
+  // 解約済みの契約に予定日時が残っていても、連携待ちの期限として表示しない。
+  const deadline = status !== 'canceled' && isWaitingForConnection(subscription) && cancelAt != null
+    ? new Date(cancelAt * 1000).toISOString()
+    : null
+  // 連携待ちの期間は試用を消費せず、試用済みの記録は上書きしない。
+  const usedTrial = status === 'trialing' && (hasStartedTrial(subscription) || metadata?.[WAITING_KEY] == null)
+  return {
+    trial_connection_deadline: deadline,
+    ...(usedTrial ? { has_used_trial: true } : {}),
+  }
+}
+
 
 /**
  * サブスクリプションの現在の請求期間の終了日を ISO 文字列で返す。
@@ -272,10 +293,19 @@ Deno.serve(async (req: Request) => {
           const userId = session.client_reference_id;
           console.log(`UserID: ${userId}, CustomerID: ${customerId}, SubscriptionID: ${subscriptionId}`);
 
-          if (userId && typeof subscriptionId === 'string') {
-            // Fetch subscription details to ensure plan is updated immediately
+          let subscription: Stripe.Subscription | undefined
+          if (typeof subscriptionId === 'string') {
             console.log('Fetching subscription details...');
-            const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+            subscription = await stripe.subscriptions.retrieve(subscriptionId);
+            if (isWaitingForConnection(subscription) && subscription.cancel_at == null && subscription.trial_start != null) {
+              // 試用終了前に解約を設定できなければ、500 を返して Stripe に再送させる。
+              subscription = await stripe.subscriptions.update(subscriptionId, {
+                cancel_at: connectionDeadline(subscription.trial_start),
+              });
+            }
+          }
+
+          if (userId && subscription) {
             const status = subscription.status;
             const priceId = subscription.items.data[0].price.id;
             const currentPeriodEnd = getCurrentPeriodEnd(subscription);
@@ -295,24 +325,18 @@ Deno.serve(async (req: Request) => {
               plan = 'pro';
             }
 
-            // トライアルを利用した場合は has_used_trial を true に設定
             const updateData: Record<string, unknown> = { 
               stripe_customer_id: customerId,
               subscription_id: subscriptionId,
               subscription_status: status,
               plan: plan,
               price_id: priceId,
+              ...getConnectionTrialProfileUpdate(subscription),
             };
 
             // 期間の終了日が取れないときはこの列だけ触らず、プランの反映は続行する
             if (currentPeriodEnd) {
               updateData.current_period_end = currentPeriodEnd;
-            }
-
-            // トライアル中の場合、has_used_trial フラグを立てる（再利用防止）
-            if (isTrialing) {
-              updateData.has_used_trial = true;
-              console.log('Setting has_used_trial to true (trial period detected)');
             }
 
             const { error } = await supabase
@@ -334,7 +358,8 @@ Deno.serve(async (req: Request) => {
               .from('profiles')
               .update({ 
                 subscription_id: subscriptionId,
-                stripe_customer_id: customerId
+                stripe_customer_id: customerId,
+                ...(subscription ? getConnectionTrialProfileUpdate(subscription) : {}),
               })
               .eq('stripe_customer_id', customerId);
             
@@ -367,6 +392,7 @@ Deno.serve(async (req: Request) => {
           price_id: priceId,
           subscription_status: status,
           subscription_id: subscription.id,
+          ...getConnectionTrialProfileUpdate(subscription),
         };
 
         // 期間の終了日が取れないときはこの列だけ触らず、プランの反映は続行する
@@ -452,10 +478,8 @@ Deno.serve(async (req: Request) => {
   } catch (error: unknown) {
     console.error('Error processing webhook:', error);
     const message = error instanceof Error ? error.message : 'Unknown error';
-    // このファイルには throw が一切ないため、ここに来るのは常に「本当に
-    // 予期しない例外」（stripe.subscriptions.retrieve等の通信エラー、
-    // items.data[0] が空配列で undefined 参照、等）のみで、DB更新の失敗は
-    // 個別に console.error するだけでここには来ない（処理は継続する）。
+    // Stripe の通信エラーや解約期限の設定失敗はここで受ける。
+    // DB 更新の失敗は個別に console.error に残し、処理を継続する。
     // 以前は「Stripeの再送を防ぐため」200を返していたが、これは
     // 「本当に処理が失敗した1件」もStripeの自動リトライ（3日間）の
     // 対象から外してしまい、その1件だけ永久に反映されないまま放置される
