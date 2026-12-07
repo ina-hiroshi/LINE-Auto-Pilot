@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { stripe, Stripe } from '../_shared/stripe-client.ts'
 import {
+  buildStartTrialUpdate,
   connectionDeadline,
   hasStartedTrial,
   isWaitingForConnection,
@@ -298,10 +299,35 @@ Deno.serve(async (req: Request) => {
             console.log('Fetching subscription details...');
             subscription = await stripe.subscriptions.retrieve(subscriptionId);
             if (isWaitingForConnection(subscription) && subscription.cancel_at == null && subscription.trial_start != null) {
-              // 試用終了前に解約を設定できなければ、500 を返して Stripe に再送させる。
-              subscription = await stripe.subscriptions.update(subscriptionId, {
-                cancel_at: connectionDeadline(subscription.trial_start),
-              });
+              // 契約 ID を保存する前に LINE 連携が済むと、連携処理では試用を付け替えられない。
+              // ここで連携状況を確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
+              let hasConnectedStore = false
+              if (userId) {
+                const { data: stores, error: storesError } = await supabase
+                  .from('stores')
+                  .select('id')
+                  .eq('owner_id', userId)
+                if (storesError) throw storesError
+
+                if (stores?.length) {
+                  const { data: lineAccounts, error: lineAccountsError } = await supabase
+                    .from('line_accounts')
+                    .select('store_id')
+                    .in('store_id', stores.map((store) => store.id))
+                    .not('line_user_id', 'is', null)
+                    .neq('line_user_id', '')
+                    .limit(1)
+                  if (lineAccountsError) throw lineAccountsError
+                  hasConnectedStore = Boolean(lineAccounts?.length)
+                }
+              }
+
+              subscription = await stripe.subscriptions.update(
+                subscriptionId,
+                hasConnectedStore
+                  ? buildStartTrialUpdate(Math.floor(Date.now() / 1000))
+                  : { cancel_at: connectionDeadline(subscription.trial_start) },
+              )
             }
           }
 
