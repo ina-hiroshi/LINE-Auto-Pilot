@@ -263,7 +263,7 @@ export function PlanTab() {
             ) : (
               <p className="text-sm text-blue-700 mt-1">
                 {isTrialing
-                  ? `お試しの終了日: ${periodEndDate}。終了日の翌日から月額料金がかかります。`
+                  ? `お試しの終了日: ${periodEndDate}。終了日に、初回の月額料金が請求されます。`
                   : `次回更新日: ${periodEndDate}`}
               </p>
             )}
