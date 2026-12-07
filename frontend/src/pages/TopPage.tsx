@@ -54,7 +54,7 @@ function Hero() {
             </a>
           </div>
           <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">
-            無料プランがあります。Proプランは30日間無料で試せます。
+            無料プランがあります。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。連携が済むまで料金はかかりません。
             <br />
             LINE公式アカウントをまだお持ちでない方は
             <a href="#start" className={`inline-link ${textLink} font-medium`}>
@@ -234,7 +234,7 @@ function FeatureMenu() {
           </ul>
           <div className="slip-rule my-4" />
           <LeaderRow label="Proプラン（すべての機能）" value="¥4,980 / 月" strong />
-          <p className="mt-1 text-right font-slip text-[12px] text-ink-soft">初回は30日間無料</p>
+          <p className="mt-1 text-right font-slip text-[12px] text-ink-soft">連携の日から30日間無料</p>
         </Slip>
       </div>
     </section>
@@ -436,7 +436,7 @@ function Campaign() {
             <div>
               <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-[2.6rem]">Proプランを30日間無料で</h2>
               <p className="mt-4 max-w-lg text-[16px] font-medium leading-[1.85]">
-                リリース記念として、初めてお申し込みの方はProプラン<span className="whitespace-nowrap">（通常 月額¥4,980）</span>のすべての機能を30日間無料で試せます。登録したデータは、そのまま続けて使えます。
+                リリース記念として、初めてお申し込みの方はProプラン<span className="whitespace-nowrap">（通常 月額¥4,980）</span>のすべての機能を、LINE公式アカウントとの連携が済んだ日から30日間無料で試せます。連携が済むまで料金はかかりません。登録したデータは、そのまま続けて使えます。
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <a href="#auth" onClick={() => recordSiteClick('signup')} className={btnInk}>
@@ -467,7 +467,7 @@ function Campaign() {
 function Pricing() {
   const plans = [
     { ...PLANS.free, note: '登録してすぐ使えます', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnOutline} w-full`}>無料で始める</a> },
-    { ...PLANS.pro, note: '初回は30日間無料', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnPrimary} w-full`}>30日間無料で試す</a>, featured: true },
+    { ...PLANS.pro, note: '連携の日から30日間無料', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnPrimary} w-full`}>30日間無料で試す</a>, featured: true },
     { ...PLANS.executive, note: '準備中です', action: <a href={`mailto:${CONTACT_MAIL}`} className={`${btnOutline} w-full`}>問い合わせる</a> },
   ]
   return (
@@ -587,10 +587,10 @@ function SignUp() {
         <div className="max-w-lg">
           <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-4xl">まずは無料で始めてください</h2>
           <p className="mt-5 text-[17px] leading-[1.9] text-ink-soft">
-            登録に必要なのはメールアドレスだけです。無料プランのまま使い続けることも、Proプランを30日間試すこともできます。
+            登録に必要なのはメールアドレスだけです。無料プランのまま使い続けることも、Proプランを試すこともできます。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。
           </p>
           <ul className="mt-8 space-y-3 text-[16px]">
-            {['登録は無料、メールアドレスだけで済みます', 'Proプランは30日間無料で試せます', '設定は管理画面の案内に沿って進められます'].map((t) => (
+            {['登録は無料、メールアドレスだけで済みます', 'Proプランは連携が済んだ日から30日間無料です', '設定は管理画面の案内に沿って進められます'].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <Check className="size-5 shrink-0 text-primary-700" strokeWidth={3} aria-hidden="true" />
                 {t}

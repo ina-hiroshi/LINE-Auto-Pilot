@@ -177,7 +177,7 @@ const SpecifiedCommercialTransactions: React.FC = () => {
                 <div className="bg-counter/60 rounded-xl p-6 border border-rule">
                   <h3 className="font-bold text-ink mb-3">支払時期</h3>
                   <p className="text-ink">
-                    月額プランは毎月の契約更新日に自動的に課金されます。初回のお支払いは、プラン登録時に行われます。
+                    月額プランは毎月の契約更新日に自動的に課金されます。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間の無料お試しのあと、毎月の契約更新日に自動で課金されます（お試しを利用済みの方は、登録時に初回のお支払いがあります）。
                   </p>
                 </div>
               </div>

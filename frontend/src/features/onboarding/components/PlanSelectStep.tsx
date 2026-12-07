@@ -71,7 +71,7 @@ export default function PlanSelectStep({
               <div className="text-center mb-4">
                 <div className="text-4xl md:text-5xl font-bold text-yellow-300 mb-2">30日間無料</div>
                 <p className="text-primary-100">
-                  Proプラン（通常 ¥4,980/月）を<span className="font-bold text-yellow-300">30日間</span>お試しいただけます
+                  Proプラン（通常 ¥4,980/月）を、LINE公式アカウントとの連携が済んだ日から30日間お試しいただけます。連携が済むまで料金はかかりません。
                 </p>
               </div>
               <ul className="space-y-3">
@@ -157,7 +157,7 @@ export default function PlanSelectStep({
             {!hasUsedTrial && (
               <div className="mb-3">
                 <span className="inline-block bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded">
-                  {isPreReleaseMode ? '2ヶ月無料' : '30日間無料'}
+                  {isPreReleaseMode ? '2ヶ月無料' : '連携の日から30日間無料'}
                 </span>
               </div>
             )}

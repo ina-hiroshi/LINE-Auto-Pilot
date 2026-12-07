@@ -74,7 +74,7 @@ export default function MonitorConfirmStep({
         <p className="text-sm text-slate-700 mb-6">
           特典の適用条件は、
           <span className="font-bold">設定のしやすさなどについて簡単なインタビューフォームへ回答すること</span>
-          だけです。特典の対象にはProプラン（30日間無料）が必要です。
+          だけです。特典の対象にはProプラン（LINE公式アカウントとの連携が済んだ日から30日間無料）が必要です。
           ご協力いただかない場合も、Proプランには通常どおりご加入いただけます
           （初期設定代行は通常価格 ¥9,980 になります）。
         </p>
