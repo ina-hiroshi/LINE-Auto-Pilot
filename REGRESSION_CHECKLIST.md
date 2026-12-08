@@ -15,6 +15,7 @@
 - google-calendar: action=list_calendars, list_events が200返却。
 - get-line-bot-info: channel_token必須、200でBot情報取得。
 - delete-account: 本人のメールアドレス以外の `confirmation` で400。管理者アカウントで403。正常系はテスト用アカウントで実施し、①Stripeのサブスク（トライアル中を含む）が canceled になる ②stores/profiles/auth.users と店舗配下のデータが消える ③Storage（store-assets/knowledge_docs/rich_menus）の該当ファイルが消える ④再ログインできない、を確認。
+- create-checkout-session / stripe-webhook / get-line-bot-info（連携の前は請求しない試用）: ①連携していない店で申し込むと、契約が trialing で `metadata.waiting_for_connection=true`、試用の終わりが15日後、`cancel_at` が14日後になり、`profiles.trial_connection_deadline` が入り `has_used_trial` は false のまま。②LINE の設定を保存して連携が済むと、試用の終わりがその日から30日後になり、`cancel_at` が外れ、`trial_started_at` が入り、`has_used_trial` が true、`trial_connection_deadline` が空になる。③つなぎ直しでは試用の終わりが変わらない。④連携済みの店の申し込みは今までどおり30日で、`cancel_at` は付かない。⑤PlanTab に「LINE連携待ち」（①のとき）と「無料お試し中」（②のとき）が出る。Stripe の動き（14日目に請求なしで解約、付け替えのあと試用の終わりに請求）は test clock で確認できる。
 
 ## 環境/ビルド
 - `npm run build` が成功（現在Chunk size警告のみ）。

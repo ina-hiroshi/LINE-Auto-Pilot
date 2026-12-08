@@ -5,6 +5,7 @@ import { stripe } from '../_shared/stripe-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { isAllowedPriceId, parseAllowedPriceIds } from '../_shared/stripe-price-guard.ts'
+import { buildWaitingSubscriptionData } from '../_shared/connection-trial.ts'
 
 // プレリリースモード: 2ヶ月無料トライアル
 // 正式リリース時は false に変更するか、トライアル日数を調整
@@ -115,21 +116,45 @@ Deno.serve(async (req: Request) => {
     }
 
     // トライアル設定: 過去にトライアルを利用していない場合のみ適用
-    const subscriptionData: {
+    let subscriptionData: {
       trial_period_days?: number
+      trial_end?: number
+      metadata?: Record<string, string>
       trial_settings?: { end_behavior: { missing_payment_method: 'cancel' } }
     } = {}
 
     console.log(`Trial check: hasUsedTrial=${hasUsedTrial}, IS_PRE_RELEASE_MODE=${IS_PRE_RELEASE_MODE}, TRIAL_DAYS=${TRIAL_DAYS}`)
 
     if (!hasUsedTrial) {
-      subscriptionData.trial_period_days = TRIAL_DAYS
-      subscriptionData.trial_settings = {
-        end_behavior: {
-          missing_payment_method: 'cancel', // 支払い方法がない場合はキャンセル
-        },
+      // 連携済みかどうかで試用期間が変わるため、照会に失敗したときは申し込みを止める。
+      const { data: stores, error: storesError } = await supabaseAdmin
+        .from('stores')
+        .select('id')
+        .eq('owner_id', user.id)
+      if (storesError) throw storesError
+
+      let hasConnectedStore = false
+      if (stores?.length) {
+        const { data: lineAccounts, error: lineAccountsError } = await supabaseAdmin
+          .from('line_accounts')
+          .select('store_id')
+          .in('store_id', stores.map((store) => store.id))
+          .not('line_user_id', 'is', null)
+          .neq('line_user_id', '')
+          .limit(1)
+        if (lineAccountsError) throw lineAccountsError
+        hasConnectedStore = Boolean(lineAccounts?.length)
       }
-      console.log(`Trial period set: ${TRIAL_DAYS} days`)
+
+      if (hasConnectedStore) {
+        subscriptionData = {
+          trial_period_days: TRIAL_DAYS,
+          trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+        }
+        console.log(`Trial period set: ${TRIAL_DAYS} days`)
+      } else {
+        subscriptionData = buildWaitingSubscriptionData(Math.floor(Date.now() / 1000))
+      }
     } else {
       console.log('Trial period not applied: user has already used trial')
     }

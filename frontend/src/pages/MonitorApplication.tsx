@@ -31,7 +31,7 @@ const BENEFITS = [
 
 const STEPS = [
   { title: 'アカウントを登録する', body: 'メールアドレスと店舗情報を入力してください。数分で終わります。' },
-  { title: 'Proプランを選ぶ', body: '30日間は無料です。その画面で「インタビューに協力する」にチェックを入れてください。' },
+  { title: 'Proプランを選ぶ', body: 'LINE公式アカウントとの連携が済んだ日から30日間は無料で、連携が済むまで料金はかかりません。その画面で「インタビューに協力する」にチェックを入れてください。' },
   { title: '接続の設定はこちらで代行します', body: 'こちらからご連絡し、LINE公式アカウントとの接続設定を無料で行います。終わったらお知らせします。' },
 ]
 
@@ -99,7 +99,7 @@ export default function MonitorApplication() {
               {lineButton}
             </div>
             <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">
-              登録は無料です。初期設定代行（通常{SETUP_SERVICE_PRICE}）も無料になり、Proプランは30日間無料で試せます。
+              登録は無料です。初期設定代行（通常{SETUP_SERVICE_PRICE}）も無料になります。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。
             </p>
           </div>
 
@@ -128,7 +128,7 @@ export default function MonitorApplication() {
                 <span className="font-slip text-[44px] font-bold leading-none">¥0</span>
               </div>
               <div className="slip-rule my-5" />
-              <LeaderRow label="Proプラン" value="30日間無料" />
+              <LeaderRow label="Proプラン" value="連携の日から30日間無料" />
               {capacity && (
                 <>
                   <div className="slip-rule my-5" />
@@ -272,7 +272,7 @@ export default function MonitorApplication() {
         <div className={`${wrap} flex flex-col items-start gap-8 md:flex-row md:items-center md:justify-between`}>
           <div>
             <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-4xl">接続の設定は、任せてください</h2>
-            <p className="mt-4 text-[17px] leading-[1.9] text-paper/80">登録は無料です。Proプランは30日間無料で試せます。</p>
+            <p className="mt-4 text-[17px] leading-[1.9] text-paper/80">登録は無料です。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。</p>
           </div>
           <button type="button" onClick={goToSignup} className={`${btnPrimary} shrink-0`}>
             無料で登録して特典を受け取る

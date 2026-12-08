@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { requireStoreAccess } from '../_shared/store-access.ts'
+import { buildStartTrialUpdate, isWaitingForConnection } from '../_shared/connection-trial.ts'
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('Origin')
@@ -156,6 +157,38 @@ Deno.serve(async (req: Request) => {
           JSON.stringify({ error: 'Bot 情報の保存に失敗しました。もう一度お試しください。' }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
         )
+      }
+
+      if (updateData.line_user_id) {
+        // 連携が保存できた時点から試用を始める。課金側の失敗は連携の応答に影響させない。
+        try {
+          const { data: store, error: storeError } = await supabase
+            .from('stores')
+            .select('owner_id')
+            .eq('id', storeId)
+            .single()
+          if (storeError) throw storeError
+
+          const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('subscription_id')
+            .eq('id', store.owner_id)
+            .maybeSingle()
+          if (profileError) throw profileError
+
+          if (profile?.subscription_id) {
+            const { stripe } = await import('../_shared/stripe-client.ts')
+            const subscription = await stripe.subscriptions.retrieve(profile.subscription_id)
+            if (isWaitingForConnection(subscription)) {
+              await stripe.subscriptions.update(
+                subscription.id,
+                buildStartTrialUpdate(Math.floor(Date.now() / 1000)),
+              )
+            }
+          }
+        } catch (error) {
+          console.error('連携後の試用開始に失敗しました:', error)
+        }
       }
     }
 

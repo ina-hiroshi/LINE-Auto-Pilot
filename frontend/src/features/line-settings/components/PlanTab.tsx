@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../lib/supabase'
-import { Loader2, Check, Shield, Gift, AlertTriangle } from 'lucide-react'
+import { Loader2, Check, Shield, Gift, AlertTriangle, Clock } from 'lucide-react'
 import Toast from '../../../components/Toast'
 import Modal from '../../../components/Modal'
 import { PRO_PRICE_ID } from '../../../constants/stripe'
@@ -13,6 +13,8 @@ export function PlanTab() {
   const [subscription, setSubscription] = useState<{
     plan: string
     current_period_end: string | null
+    subscription_status: string | null
+    trial_connection_deadline: string | null
     price_id: string | null
     has_used_trial: boolean
   } | null>(null)
@@ -41,7 +43,7 @@ export function PlanTab() {
 
       const { data, error } = await supabase
         .from('profiles')
-        .select('plan, current_period_end, price_id, has_used_trial')
+        .select('plan, current_period_end, price_id, has_used_trial, subscription_status, trial_connection_deadline')
         .eq('id', user.id)
         .single()
 
@@ -162,6 +164,12 @@ export function PlanTab() {
 
   const isPro = subscription?.plan === 'pro'
   const hasUsedTrial = subscription?.has_used_trial || false
+  const connectionDeadline = subscription?.trial_connection_deadline
+  // 連携待ちの契約も Stripe では trialing なので、連携期限の表示を優先する
+  const isTrialing = !connectionDeadline && subscription?.subscription_status === 'trialing'
+  const periodEnd = subscription?.current_period_end
+  const periodEndDate = periodEnd ? new Date(periodEnd).toLocaleDateString('ja-JP') : '—'
+  const StatusIcon = connectionDeadline ? Clock : isTrialing ? Gift : Shield
 
   return (
     <div className="space-y-8">
@@ -230,7 +238,7 @@ export function PlanTab() {
           <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
             <div className="text-3xl font-bold text-yellow-300 mb-2">30日間無料</div>
             <p className="text-primary-100 text-sm mb-3">
-              Proプラン（通常 ¥4,980/月）を<span className="font-bold text-yellow-300">30日間</span>お試しいただけます。
+              Proプラン（通常 ¥4,980/月）を、LINE公式アカウントとの連携が済んだ日から30日間お試しいただけます。連携が済むまで料金はかかりません。
             </p>
             <ul className="space-y-2 text-sm">
               <li className="flex items-start gap-2">
@@ -246,14 +254,25 @@ export function PlanTab() {
         </div>
       )}
 
-      {isPro && subscription?.current_period_end && (
-        <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start space-x-3">
-          <Shield className="w-5 h-5 text-blue-600 mt-0.5" />
+      {isPro && (connectionDeadline || isTrialing || periodEnd) && (
+        <div className={`border rounded-lg p-4 flex items-start space-x-3 ${connectionDeadline ? 'bg-amber-50 border-amber-200' : 'bg-blue-50 border-blue-100'}`}>
+          <StatusIcon className={`w-5 h-5 mt-0.5 shrink-0 ${connectionDeadline ? 'text-amber-800' : 'text-blue-600'}`} aria-hidden="true" />
           <div>
-            <h4 className="text-sm font-bold text-blue-900">Proプランをご利用中</h4>
-            <p className="text-sm text-blue-700 mt-1">
-              次回更新日: {new Date(subscription.current_period_end).toLocaleDateString('ja-JP')}
-            </p>
+            <h4 className={`text-sm font-bold ${connectionDeadline ? 'text-amber-900' : 'text-blue-900'}`}>
+              {connectionDeadline ? 'LINE連携待ち' : isTrialing ? '無料お試し中' : 'Proプランをご利用中'}
+            </h4>
+            {connectionDeadline ? (
+              <div className="text-sm text-amber-800 mt-1 space-y-1">
+                <p>Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。連携が済むまで料金はかかりません。</p>
+                <p>{new Date(connectionDeadline).toLocaleDateString('ja-JP')}までに連携が済まない場合は、料金をいただかずに解約され、Freeプランに戻ります。</p>
+              </div>
+            ) : (
+              <p className="text-sm text-blue-700 mt-1">
+                {isTrialing
+                  ? `お試しの終了日: ${periodEndDate}。終了日に、初回の月額料金が請求されます。`
+                  : `次回更新日: ${periodEndDate}`}
+              </p>
+            )}
             <button
               onClick={handleManageSubscription}
               disabled={processing}
@@ -316,7 +335,7 @@ export function PlanTab() {
           {!isPro && !hasUsedTrial && (
             <div className="mb-2">
               <span className="inline-block bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded">
-                {IS_PRE_RELEASE_MODE ? '2ヶ月無料' : '30日間無料'}
+                {IS_PRE_RELEASE_MODE ? '2ヶ月無料' : '連携の日から30日間無料'}
               </span>
             </div>
           )}
