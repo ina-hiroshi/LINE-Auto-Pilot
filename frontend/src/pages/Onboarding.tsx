@@ -544,6 +544,17 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
         throw applicationError
       }
 
+      try {
+        const trackingWindow = window as Window & {
+          gtag?: (command: 'event', eventName: 'conversion', params: { send_to: string }) => void
+        }
+        trackingWindow.gtag?.('event', 'conversion', {
+          send_to: 'AW-18633831202/9TAlCL-M-csdEKLmprVF',
+        })
+      } catch (error) {
+        console.error('Google 広告のコンバージョン計測に失敗しました:', error)
+      }
+
       // 運営に申込を通知する。これがないと申込に気づけない。
       const { error: notifyError } = await supabase.functions.invoke('notify-monitor-application', {
         body: { application_id: application.id },

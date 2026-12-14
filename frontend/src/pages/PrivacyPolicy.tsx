@@ -15,7 +15,7 @@ const PrivacyPolicy: React.FC = () => {
           {/* Title Section */}
           <div className="mb-12">
             <h1 className="text-[2rem] font-black leading-tight tracking-[-0.02em] sm:text-[2.6rem] mb-3">プライバシーポリシー</h1>
-            <p className="text-ink-soft">最終更新日: 2026年5月23日</p>
+            <p className="text-ink-soft">最終更新日: 2026年12月14日</p>
           </div>
 
           <div className="space-y-14">
@@ -171,7 +171,7 @@ const PrivacyPolicy: React.FC = () => {
                   { name: 'Stripe', desc: '決済処理' },
                   { name: 'LINEヤフー株式会社', desc: 'メッセージング・ログイン' },
                   { name: 'Resend', desc: 'メール認証' },
-                  { name: 'Google LLC', desc: 'カレンダー API（ユーザーが連携を許可した場合のみ）、Gemini API（AI自動応答・分析でメッセージ内容を処理）' },
+                  { name: 'Google LLC', desc: 'カレンダー API（ユーザーが連携を許可した場合のみ）、Gemini API（AI自動応答・分析でメッセージ内容を処理）、Google アナリティクス・Google 広告（Cookie 等を使ったサイトの利用状況と広告の効果の計測）' },
                   { name: 'Vercel Inc.', desc: 'Webアプリのホスティング' },
                   { name: 'QR Server（api.qrserver.com）', desc: '会員証のQRコード表示' },
                 ].map((item, i) => (
