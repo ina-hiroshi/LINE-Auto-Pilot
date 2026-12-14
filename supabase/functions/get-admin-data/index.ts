@@ -66,7 +66,7 @@ Deno.serve(async (req: Request) => {
     } else if (type === 'profiles') {
       const { data: profilesData, error: profilesError } = await supabaseAdmin
         .from('profiles')
-        .select('id, email, full_name')
+        .select('id, email, full_name, plan')
         .in('id', userIds || [])
 
       if (profilesError) {

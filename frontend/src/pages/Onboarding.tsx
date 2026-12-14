@@ -13,6 +13,7 @@ import {
   Settings,
   Gift
 } from 'lucide-react'
+import { shouldResumeAtPlanSelect } from '../features/onboarding/resumeStep'
 import BasicInfoStep from '../features/onboarding/components/BasicInfoStep'
 import MonitorConfirmStep from '../features/onboarding/components/MonitorConfirmStep'
 import PlanSelectStep from '../features/onboarding/components/PlanSelectStep'
@@ -114,6 +115,9 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
     }
     fetchUserEmail()
   }, [])
+
+  // Stripe決済完了チェックでURLを書き換える前に、決済から戻ったことを保持する。
+  const [returnedFromCheckout] = useState(() => new URLSearchParams(window.location.search).has('session_id'))
 
   // Stripe決済完了チェック
   useEffect(() => {
@@ -323,10 +327,33 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           console.log('No store data found for user:', user.id)
         }
 
-        // 店舗情報があるがLINE連携が未設定の場合、LINE設定ステップから開始
+        // 店舗情報があるがLINE連携が未設定の場合、モニター応募の状況に応じて再開する。
         if (storeData && !hasLineAccount) {
-          console.log('Store exists but LINE not connected, starting from line_setup')
-          setCurrentStep('line_setup')
+          const { data: application, error: applicationError } = await supabase
+            .from('monitor_applications')
+            .select('id, status, has_line_account')
+            .eq('user_id', user.id)
+            .maybeSingle()
+
+          if (applicationError) {
+            console.error('Monitor application fetch error:', applicationError)
+          }
+
+          if (!applicationError && application && shouldResumeAtPlanSelect({
+            hasStore: Boolean(storeData),
+            hasLineAccount,
+            plan: profileData?.plan,
+            applicationStatus: application.status,
+            returnedFromCheckout,
+          })) {
+            setMonitorConsent(true)
+            setMonitorApplicationId(application.id)
+            setMonitorHasLineAccount(application.has_line_account ?? false)
+            setSelectedPlan('pro')
+            setCurrentStep('plan_select')
+          } else {
+            setCurrentStep('line_setup')
+          }
         }
       } catch (error) {
         console.error('Error loading existing data:', error)
@@ -586,6 +613,13 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   // 特典の対象はProプランのみのため、以前Freeプランを選んで戻っていた場合に
   // 備えて selectedPlan を必ず pro に揃える。
   const handleMonitorApply = async () => {
+    if (monitorApplicationId) {
+      setSelectedPlan('pro')
+      setMonitorConsent(true)
+      setCurrentStep('plan_select')
+      return
+    }
+
     setLoading(true)
     setProgressMsg('応募内容を記録中...')
     try {

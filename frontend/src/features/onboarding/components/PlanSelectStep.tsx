@@ -49,14 +49,13 @@ export default function PlanSelectStep({
           <p className="text-slate-500">あなたのビジネスに合ったプランをお選びください。</p>
         </div>
 
-        {/* モニター確認画面で応募済みの場合の案内。特典の対象にはProプランが必要なため、
-            プラン選択がいきなり降ってきた印象を和らげる一言を添える。 */}
         {monitorConsent && (
-          <div className="flex items-center gap-3 bg-primary-50 border border-primary-100 rounded-xl px-4 py-3 mb-6">
+          <div className="flex items-start gap-3 bg-primary-50 border border-primary-100 rounded-xl px-4 py-3 mb-6">
             <Gift className="w-5 h-5 text-primary-600 shrink-0" />
-            <p className="text-sm text-primary-700">
-              モニター特典へのご応募ありがとうございます。特典の対象となるProプランをご案内しています。
-            </p>
+            <div className="space-y-2 text-sm text-primary-700">
+              <p className="font-bold">モニターのご応募を受け付けました。続けてProプランにお申し込みください。</p>
+              <p>お申し込みが済むと、初期設定代行が無料になります。Freeプランで始める場合は「戻る」を押し、「スキップして通常登録に進む」を選んでください。</p>
+            </div>
           </div>
         )}
 

@@ -1,3 +1,4 @@
+import { buildMonitorApplicantEmail } from '../_shared/monitor-application-email.ts'
 import { escapeHtml } from '../_shared/email-html.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
@@ -158,31 +159,12 @@ Deno.serve(async (req) => {
     // 2) 申込者への受付確認（届かなくても申込自体は成立しているため、失敗しても全体は成功扱い）
     let applicantEmailFailed = false
     try {
-      const applicantHtml = `
-        <div style="font-family:sans-serif;line-height:1.7;color:#0f172a">
-          <p>${escapeHtml(application.contact_name)} 様</p>
-          <p>この度は IToguchi のモニターにお申し込みいただき、ありがとうございます。<br>
-          以下の内容でお申し込みを承りました。</p>
-          <table cellpadding="6" style="border-collapse:collapse;font-size:14px;background:#f8fafc;border-radius:8px">
-            <tr><td style="color:#64748b">店舗名</td><td>${escapeHtml(application.store_name)}</td></tr>
-            <tr><td style="color:#64748b">特典</td><td>${escapeHtml(courseLabel)}</td></tr>
-          </table>
-          <p><strong>2営業日以内に</strong>初期設定の進め方についてご連絡いたします。<br>
-          今しばらくお待ちくださいませ。</p>
-          <p style="font-size:13px;color:#64748b">
-            ※このメールに心当たりがない場合は、破棄していただけますと幸いです。<br>
-            ※ご返信いただければ担当に直接届きます。
-          </p>
-          <p style="margin-top:24px">IToguchi</p>
-        </div>
-      `
-      await sendEmail(
-        fromEmail,
-        application.email,
-        '【IToguchi】モニターのお申し込みを承りました',
-        applicantHtml,
-        ADMIN_EMAIL,
-      )
+      const { subject, html } = buildMonitorApplicantEmail({
+        contactName: application.contact_name,
+        storeName: application.store_name,
+        benefitLabel: courseLabel,
+      })
+      await sendEmail(fromEmail, application.email, subject, html, ADMIN_EMAIL)
     } catch (e) {
       applicantEmailFailed = true
       console.error('Applicant confirmation email failed:', e)
