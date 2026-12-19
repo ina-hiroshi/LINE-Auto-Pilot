@@ -4,17 +4,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
 import Layout from './components/Layout'
-import Dashboard from './pages/Dashboard'
-import LineSettings from './pages/LineSettings'
-import AutoResponses from './pages/AutoResponses'
-import Customers from './pages/Customers'
-import CustomerDetailPage from './features/customers/pages/CustomerDetailPage'
-import MessageCampaigns from './pages/MessageCampaigns'
-import MessageCampaignDetail from './features/messaging/pages/MessageCampaignDetail'
-import MembershipCard from './pages/MembershipCard'
-import RichMenu from './pages/RichMenu'
-import BookingSettings from './pages/BookingSettings'
-import Reservations from './pages/Reservations'
+import { storeRoutes } from './storeRoutes'
 import TopPage from './pages/TopPage'
 import Onboarding from './pages/Onboarding'
 import Booking from './pages/Booking'
@@ -48,6 +38,7 @@ import InboxPage from './pages/marketing/InboxPage'
 import AutoRepliesPage from './pages/marketing/AutoRepliesPage'
 import SettingsPage from './pages/marketing/SettingsPage'
 import MonitorApplication from './pages/MonitorApplication'
+import MonitorDemo from './pages/MonitorDemo'
 import SocialUiCapture from './pages/SocialUiCapture'
 import { UserFeaturesProvider, useUserFeatures } from './hooks/useUserFeatures'
 import { TutorialProvider } from './features/tutorial/TutorialProvider'
@@ -252,6 +243,7 @@ function App() {
         <Route path="/feature/points" element={<FeaturePoints />} />
         <Route path="/feature/messaging" element={<FeatureMessaging />} />
         <Route path="/feature/rich-menu" element={<FeatureRichMenu />} />
+        <Route path="/monitor/demo" element={<MonitorDemo />} />
         <Route path="/monitor" element={<MonitorApplication />} />
         <Route path="/social-ui-capture" element={<SocialUiCapture />} />
         {!session ? (
@@ -280,17 +272,7 @@ function App() {
           {/* セットアップ済みでも管理者だけは登録フローを開ける（検証・改善用） */}
           <Route path="/onboarding" element={<AdminOnboardingRoute onComplete={handleSetupComplete} />} />
           <Route element={<TutorialProvider><Layout /></TutorialProvider>}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/reservations" element={<Reservations />} />
-            <Route path="/line-settings" element={<LineSettings />} />
-            <Route path="/auto-responses" element={<AutoResponses />} />
-            <Route path="/customers" element={<Customers />} />
-            <Route path="/customers/:customerId" element={<CustomerDetailPage />} />
-            <Route path="/message-campaigns" element={<MessageCampaigns />} />
-            <Route path="/message-campaigns/:campaignId" element={<MessageCampaignDetail />} />
-            <Route path="/membership-card" element={<MembershipCard />} />
-            <Route path="/rich-menu" element={<RichMenu />} />
-            <Route path="/booking-settings" element={<BookingSettings />} />
+            {storeRoutes()}
             <Route path="/dev" element={<AdminDashboard />} />
             {/* 広報（管理者専用）。認可の実体は各 Edge Function の isAdminUser で、
                 ここの出し分けと withAdminOnly は表示上のものにすぎない。 */}

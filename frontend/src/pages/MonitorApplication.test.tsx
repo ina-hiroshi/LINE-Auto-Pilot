@@ -37,3 +37,12 @@ it.each([0, 1])('登録ボタン %i は応募完了を送らず、新規登録�
   expect(recordSiteClick).toHaveBeenCalledExactlyOnceWith('signup')
   expect(gtag).not.toHaveBeenCalled()
 })
+
+it('応募とは別に公式LINEの相談文と管理画面の体験版を開ける', () => {
+  render(<MemoryRouter initialEntries={['/monitor']}><MonitorApplication /></MemoryRouter>)
+  const url = new URL(screen.getByRole('link', { name: 'LINEでモニターについて相談する' }).getAttribute('href')!)
+  expect(url.origin + url.pathname).toBe('https://line.me/R/oaMessage/%40431cghfd/')
+  expect(decodeURIComponent(url.search.slice(1))).toBe('IToguchiのモニターについて相談したいです。')
+  expect(screen.getByRole('link', { name: '登録せずに管理画面を体験する' })).toHaveAttribute('href', '/monitor/demo')
+  expect(screen.getByRole('link', { name: 'LINEを友だち追加して試す' })).toHaveAttribute('href', 'https://line.me/R/ti/p/@431cghfd')
+})

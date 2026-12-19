@@ -1,7 +1,11 @@
 // 公開ページ（トップ・機能紹介・モニター・規約類）で共有するデータ。
 // 料金・制限・範囲は管理画面のプラン選択（PlanSelectStep）と一致させること。
 
-export const LINE_DEMO_URL = 'https://line.me/R/ti/p/@431cghfd'
+const officialLineId = '@431cghfd'
+export const LINE_DEMO_URL = `https://line.me/R/ti/p/${officialLineId}`
+export const MONITOR_CHAT_URL = `https://line.me/R/oaMessage/${encodeURIComponent(officialLineId)}/?${encodeURIComponent(
+  'IToguchiのモニターについて相談したいです。',
+)}`
 export const CONTACT_MAIL = 'info@itoguchi-app.jp'
 
 export type FeatureSlug =
