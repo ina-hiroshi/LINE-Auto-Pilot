@@ -15,7 +15,7 @@ import { btnOutline, btnPrimary, textLink, wrap } from '../components/site/ui'
  * 以前はここに独立した申込フォームがあったが、申込者が登録前で user_id を
  * 持たないため、設定代行（setup_service_orders.user_id が必須）へ引き渡せず、
  * 管理者がメールアドレスで手動照合する必要があった。
- * 申込は登録フローのプラン選択（インタビュー協力への同意）へ移し、
+ * 申込はプラン選択前のモニター確認画面へ移し、
  * このページは訴求と導線に専念する。
  */
 
@@ -30,9 +30,9 @@ const BENEFITS = [
 ]
 
 const STEPS = [
-  { title: 'アカウントを登録する', body: 'メールアドレスと店舗情報を入力してください。数分で終わります。' },
-  { title: 'Proプランを選ぶ', body: 'LINE公式アカウントとの連携が済んだ日から30日間は無料で、連携が済むまで料金はかかりません。その画面で「インタビューに協力する」にチェックを入れてください。' },
-  { title: '接続の設定はこちらで代行します', body: 'こちらからご連絡し、LINE公式アカウントとの接続設定を無料で行います。終わったらお知らせします。' },
+  { title: '無料で登録する', body: 'アカウントを作成し、店舗情報を入力します。' },
+  { title: 'モニターに応募する', body: '「モニターに応募する」を押し、LINE公式アカウントの有無を選びます。「この内容で応募する」を押すと応募が完了します。' },
+  { title: 'Proプランを選ぶ', body: '特典を受けるには、応募後にProプランをお申し込みください。こちらからご連絡し、LINE公式アカウントとの接続を無料で設定します。' },
 ]
 
 // 「まずは試す」節。既存のLINE公式アカウント(@431cghfd)は
@@ -55,6 +55,7 @@ export default function MonitorApplication() {
   // 登録フォームはトップページの #auth セクション。
   // 他の機能ページと同じ遷移方法に合わせる。
   const goToSignup = () => {
+    recordSiteClick('signup')
     // モニター申込導線への遷移。真の申込完了（登録後のインタビュー協力同意)
     // より手前だが、広告経由の見込み度を測る指標としてLeadを発火する。
     ;(window as unknown as { fbq?: (...args: unknown[]) => void }).fbq?.('track', 'Lead')
@@ -83,24 +84,23 @@ export default function MonitorApplication() {
       <section className="bg-paper">
         <div className={`${wrap} grid min-w-0 grid-cols-1 items-center gap-12 pb-20 pt-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:pb-24 lg:pt-14`}>
           <div className="min-w-0">
-            <h1 className="text-[2rem] font-black leading-[1.3] tracking-[-0.02em] sm:text-[2.6rem] sm:leading-[1.25]">
-              <span className="inline-block">LINEとの接続は、</span>
-              <span className="inline-block">こちらで設定します。</span>
-              <span className="block">モニター店舗は無料です</span>
+            <h1 className="text-[1.65rem] text-pretty font-black leading-[1.3] tracking-[-0.02em] sm:text-[2.6rem] sm:leading-[1.25]">
+              <span className="block">LINEでサロンの予約を受け付けませんか</span>
+              <span className="block">モニターは接続設定が無料</span>
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-[1.9] text-ink-soft">
-              同じ質問に、何度も答えていませんか。あのお客様は、二度目も来てくれましたか。LINE公式アカウントにIToguchiをつなぐと、予約・自動応答・会員証・来店の記録をまとめて任せられます。残った記録は、次の接客に活かせます。
+              お客様はLINEで空き時間を選んで予約できます。モニターの方には、設定のしやすさについてフォームでお答えいただきます。
             </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <p className="mt-4 text-[14px] leading-relaxed text-ink-soft">
+              特典にはProプランの契約が必要です。LINEとの連携前と連携日から30日間は無料で、その後は有料です。
+            </p>
+            <div className="mt-5 flex flex-col gap-3 sm:mt-9 sm:flex-row">
               <button type="button" onClick={goToSignup} className={btnPrimary}>
-                無料で登録して特典を受け取る
+                無料の新規登録へ進む
                 <ArrowRight className="size-4" aria-hidden="true" />
               </button>
               {lineButton}
             </div>
-            <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">
-              登録は無料です。初期設定代行（通常{SETUP_SERVICE_PRICE}）も無料になります。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。
-            </p>
           </div>
 
           {/* 引換券 */}
@@ -226,9 +226,9 @@ export default function MonitorApplication() {
           </ol>
 
           <div className="mt-10 grid gap-8 rounded-xl border-2 border-ink/80 p-7 sm:p-9 md:grid-cols-[auto_1fr]">
-            <p className="text-[22px] font-black">条件はひとつです</p>
+            <p className="text-[22px] font-black">モニターの参加条件</p>
             <div>
-              <p className="text-[17px] font-bold leading-relaxed">設定のしやすさなどについて、簡単なインタビューフォームに答えていただくこと。</p>
+              <p className="text-[17px] font-bold leading-relaxed">Proプランに申し込み、設定のしやすさなどについて簡単なインタビューフォームにご回答ください。</p>
               <p className="mt-3 text-[15px] leading-[1.9] text-ink-soft">
                 使いやすいサービスにしていくために、実際に使った方の声を大切にしています。「ここがわかりにくい」と言っていただけるのが、いちばん助かります。インタビューへの協力は任意です。協力しない場合もProプランはいつもどおり使えます（初期設定代行は通常の{SETUP_SERVICE_PRICE}になります）。
               </p>
@@ -275,7 +275,7 @@ export default function MonitorApplication() {
             <p className="mt-4 text-[17px] leading-[1.9] text-paper/80">登録は無料です。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。</p>
           </div>
           <button type="button" onClick={goToSignup} className={`${btnPrimary} shrink-0`}>
-            無料で登録して特典を受け取る
+            無料の新規登録へ進む
             <ArrowRight className="size-4" aria-hidden="true" />
           </button>
         </div>
