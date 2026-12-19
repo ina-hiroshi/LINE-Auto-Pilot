@@ -48,6 +48,7 @@ import InboxPage from './pages/marketing/InboxPage'
 import AutoRepliesPage from './pages/marketing/AutoRepliesPage'
 import SettingsPage from './pages/marketing/SettingsPage'
 import MonitorApplication from './pages/MonitorApplication'
+import MonitorDemo from './pages/MonitorDemo'
 import SocialUiCapture from './pages/SocialUiCapture'
 import { UserFeaturesProvider, useUserFeatures } from './hooks/useUserFeatures'
 import { TutorialProvider } from './features/tutorial/TutorialProvider'
@@ -252,6 +253,7 @@ function App() {
         <Route path="/feature/points" element={<FeaturePoints />} />
         <Route path="/feature/messaging" element={<FeatureMessaging />} />
         <Route path="/feature/rich-menu" element={<FeatureRichMenu />} />
+        <Route path="/monitor/demo" element={<MonitorDemo />} />
         <Route path="/monitor" element={<MonitorApplication />} />
         <Route path="/social-ui-capture" element={<SocialUiCapture />} />
         {!session ? (

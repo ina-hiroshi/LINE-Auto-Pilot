@@ -1,10 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, LayoutDashboard, MessageCircle } from 'lucide-react'
 import SiteShell from '../components/site/SiteShell'
 import HeroDemo from '../components/site/HeroDemo'
 import { LeaderRow, Slip, Stamp } from '../components/site/Receipt'
-import { FEATURES, LINE_DEMO_URL, SETUP_SERVICE_PRICE } from '../components/site/siteData'
+import { FEATURES, LINE_DEMO_URL, MONITOR_CHAT_URL, SETUP_SERVICE_PRICE } from '../components/site/siteData'
 import { recordSiteClick } from '../lib/sitePageViews'
 import { useMonitorCapacity } from '../lib/useMonitorCapacity'
 import { btnOutline, btnPrimary, textLink, wrap } from '../components/site/ui'
@@ -94,12 +94,22 @@ export default function MonitorApplication() {
             <p className="mt-4 text-[14px] leading-relaxed text-ink-soft">
               特典にはProプランの契約が必要です。LINEとの連携前と連携日から30日間は無料で、その後は有料です。
             </p>
-            <div className="mt-5 flex flex-col gap-3 sm:mt-9 sm:flex-row">
+            <div className="mt-5 grid gap-3 sm:mt-9">
               <button type="button" onClick={goToSignup} className={btnPrimary}>
                 無料の新規登録へ進む
                 <ArrowRight className="size-4" aria-hidden="true" />
               </button>
-              {lineButton}
+              <Link to="/monitor/demo" className={btnOutline}>
+                <LayoutDashboard className="size-5" aria-hidden="true" />
+                登録せずに管理画面を体験する
+              </Link>
+              <a href={MONITOR_CHAT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#08753d] px-3 py-3 text-[15px] font-bold text-white hover:bg-[#075e33]">
+                <MessageCircle className="size-5" aria-hidden="true" />
+                LINEでモニターについて相談する
+              </a>
+              <p className="text-sm leading-relaxed text-ink-soft">
+                LINEで相談文を編集してから送信できます。トークが開かない場合は、<a className={textLink} href={LINE_DEMO_URL} target="_blank" rel="noopener noreferrer">公式LINE</a>に「モニター相談」とお送りください。
+              </p>
             </div>
           </div>
 
