@@ -20,7 +20,7 @@ type StoreSummary = {
 /** 99件を超えたら「99+」にする（バッジの幅を一定に保つ） */
 const formatBadge = (n: number) => (n > 99 ? '99+' : String(n))
 
-export default function Layout() {
+export default function Layout({ onExit }: { onExit?: () => void }) {
   const location = useLocation()
   const { isAdmin } = useUserFeatures()
   const [profile, setProfile] = useState<ProfileSummary | null>(null)
@@ -79,6 +79,7 @@ export default function Layout() {
     : baseNavItems
 
   const handleLogout = async () => {
+    if (onExit) return onExit()
     // 1. まずローカルストレージをクリア（これが最優先）
     localStorage.clear()
     sessionStorage.clear()
