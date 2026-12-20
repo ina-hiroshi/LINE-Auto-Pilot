@@ -97,7 +97,7 @@ function deviceType(): 'mobile' | 'desktop' {
 }
 
 /** 製品紹介ページで押されたボタン。line_demo：デモ用LINEの友だち追加 / signup：無料で始める / monitor：モニター特典 */
-export type SiteClickTarget = 'line_demo' | 'signup' | 'monitor'
+export type SiteClickTarget = 'line_demo' | 'signup' | 'monitor' | 'monitor_demo' | 'monitor_consult'
 
 /**
  * 製品紹介ページのボタンが押されたことを記録する（site_clicks）。
@@ -107,7 +107,7 @@ export type SiteClickTarget = 'line_demo' | 'signup' | 'monitor'
 export function recordSiteClick(target: SiteClickTarget): void {
   try {
     const { pathname } = window.location
-    if (!isTrackedPath(pathname) || !shouldRecord()) return
+    if (!(isTrackedPath(pathname) || pathname === '/monitor/demo') || !shouldRecord()) return
     void supabase
       .rpc('record_site_click', {
         p_target: target,
@@ -150,5 +150,20 @@ export function recordSitePageView(pathname: string): void {
       })
   } catch {
     /* 記録できなくても何もしない */
+  }
+}
+
+export function linkMonitorVisitorAccount(): void {
+  try {
+    if (!shouldRecord()) return
+    const visitorId = localStorage.getItem(VISITOR_KEY)
+    if (visitorId) {
+      void supabase.rpc('link_monitor_visitor_account', { p_visitor_id: visitorId })
+        .then(({ error }) => {
+          if (error && import.meta.env.DEV) console.warn('link_monitor_visitor_account failed', error)
+        })
+    }
+  } catch {
+    /* 登録処理には影響させない */
   }
 }

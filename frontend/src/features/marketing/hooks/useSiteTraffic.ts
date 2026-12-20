@@ -26,9 +26,26 @@ export type SiteTraffic = {
   devices: { device: 'mobile' | 'desktop'; views: number }[]
   /** 製品紹介ページで押されたボタン（RPC site_click_stats）。読めなかったときは undefined */
   clicks?: SiteClicks
+  funnel?: MonitorFunnel
 }
 
 export type SiteClickTarget = 'line_demo' | 'signup' | 'monitor'
+
+export type MonitorFunnelCounts = {
+  visitors: number
+  tracked_visitors: number
+  demo: number
+  consult: number
+  signup_click: number
+  registrations: number
+  applications: number
+  pro: number
+}
+
+export type MonitorFunnel = {
+  from: string
+  segments: Record<'all' | 'monitor_search', MonitorFunnelCounts>
+}
 
 export type SiteClicks = {
   targets: { target: SiteClickTarget; clicks: number; visitors: number }[]
@@ -36,15 +53,23 @@ export type SiteClicks = {
 }
 
 async function fetchStats(days: number): Promise<{ data: SiteTraffic | null; error: string | null }> {
-  const [views, clicks] = await Promise.all([
+  const [views, clicks, funnel] = await Promise.all([
     supabase.rpc('site_page_view_stats', { p_days: days }),
     supabase.rpc('site_click_stats', { p_days: days }),
+    supabase.rpc('monitor_funnel_stats', { p_days: days }),
   ])
   if (views.error) {
     return { data: null, error: views.error.code === '42501' ? 'この画面を見る権限がありません' : '閲覧データを読み込めませんでした' }
   }
   // ボタンの集計は付け足しなので、読めなくても閲覧の集計は出す
-  return { data: { ...(views.data as SiteTraffic), clicks: clicks.error ? undefined : (clicks.data as SiteClicks) }, error: null }
+  return {
+    data: {
+      ...(views.data as SiteTraffic),
+      clicks: clicks.error ? undefined : (clicks.data as SiteClicks),
+      funnel: funnel.error || !funnel.data?.segments ? undefined : funnel.data as MonitorFunnel,
+    },
+    error: null,
+  }
 }
 
 export function useSiteTraffic(days: number) {
