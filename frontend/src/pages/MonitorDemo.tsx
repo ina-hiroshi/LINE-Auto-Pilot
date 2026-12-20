@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, RotateCcw } from 'lucide-react'
+import { recordSiteClick } from '../lib/sitePageViews'
 import { MONITOR_CHAT_URL } from '../components/site/siteData'
 
 // 固有のオリジンで実行し、通常版のセッション、保存領域、外部 API から切り離す。
@@ -14,6 +15,7 @@ export default function MonitorDemo() {
   const [version, reset] = useState(0)
   const frame = useRef<HTMLIFrameElement>(null)
   const navigate = useNavigate()
+  useEffect(() => recordSiteClick('monitor_demo'), [])
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source === frame.current?.contentWindow && event.data === 'demo:exit') navigate('/monitor')
@@ -31,7 +33,7 @@ export default function MonitorDemo() {
         <button className="flex min-h-11 items-center gap-1" onClick={() => reset(v => v + 1)}>
           <RotateCcw size={15} />最初に戻す
         </button>
-        <a href={MONITOR_CHAT_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center font-bold">LINEで相談</a>
+        <a onClick={() => recordSiteClick('monitor_consult')} href={MONITOR_CHAT_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center font-bold">LINEで相談</a>
       </header>
       <iframe key={version} ref={frame} title="IToguchi 管理画面の体験版" className="min-h-0 w-full flex-1 bg-white"
         sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentHtml} />

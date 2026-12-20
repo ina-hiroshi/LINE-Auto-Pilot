@@ -3,7 +3,7 @@ import { Info, Loader2, RefreshCw } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps,
 } from 'recharts'
-import { useSiteTraffic, type SiteClickTarget, type SiteTraffic, type TrafficCounts } from '../../features/marketing/hooks/useSiteTraffic'
+import { useSiteTraffic, type MonitorFunnel, type SiteClickTarget, type SiteTraffic, type TrafficCounts } from '../../features/marketing/hooks/useSiteTraffic'
 
 const ACTIVE_COLOR = '#00acc4'
 
@@ -148,6 +148,72 @@ function pagesPerSession(t: TrafficCounts): string {
   return t.sessions === 0 ? '—' : (t.views / t.sessions).toFixed(1)
 }
 
+function MonitorFunnelTable({ funnel, loading }: { funnel?: MonitorFunnel; loading: boolean }) {
+  const [segment, setSegment] = useState<'all' | 'monitor_search'>('all')
+  const counts = funnel?.segments[segment]
+  const rows = counts ? [
+    { label: '募集ページを見た', value: counts.visitors },
+    { label: '管理画面の体験版を開いた', value: counts.demo },
+    { label: 'LINE相談ボタンを押した', value: counts.consult },
+    { label: '新規登録ボタンを押した', value: counts.signup_click },
+    { label: 'アカウントを登録した', value: counts.registrations },
+    { label: 'モニターに応募した', value: counts.applications },
+    { label: 'Proを契約した（無料試用を含む）', value: counts.pro },
+  ] : []
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-bold text-gray-900">モニター募集から契約まで</h3>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          流入元
+          <select
+            value={segment}
+            onChange={(e) => setSegment(e.target.value === 'monitor_search' ? 'monitor_search' : 'all')}
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2"
+          >
+            <option value="all">すべて</option>
+            <option value="monitor_search">Google検索広告</option>
+          </select>
+        </label>
+      </div>
+      {loading ? <p className="mt-3 text-sm text-gray-500" role="status">集計中</p> :
+        !counts || !funnel ? <p className="mt-3 text-sm text-gray-500">モニター募集の集計を読み込めませんでした</p> : (
+          <>
+            <p className="mt-2 text-xs text-gray-600">
+              同じブラウザは各段階で1人と数えます。LINE相談はボタンを押した人数です。
+            </p>
+            <p className="mt-1 text-xs text-gray-600">
+              {new Date(funnel.from).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}から各段階を計測。
+              割合の基準は、計測開始後に募集ページを見た{num(counts.tracked_visitors)}人です。
+            </p>
+            <table className="mt-3 w-full text-sm">
+              <thead>
+                <tr className="text-xs text-gray-500">
+                  <th scope="col" className="pb-2 text-left font-medium">段階</th>
+                  <th scope="col" className="whitespace-nowrap px-2 pb-2 text-right font-medium">人数</th>
+                  <th scope="col" className="whitespace-nowrap pb-2 text-right font-medium">訪問者の割合</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ label, value }, index) => (
+                  <tr key={label} className="border-t border-gray-100">
+                    <th scope="row" className="py-2 text-left font-medium">{label}</th>
+                    <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                      {index > 0 && !counts.tracked_visitors ? '—' : num(value)}
+                    </td>
+                    <td className="py-2 text-right tabular-nums">
+                      {index > 0 && counts.tracked_visitors ? `${(value / counts.tracked_visitors * 100).toFixed(1)}%` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+    </section>
+  )
+}
+
 export default function SiteTrafficPage() {
   const [days, setDays] = useState(30)
   const { data, loading, error, reload, markLoading } = useSiteTraffic(days)
@@ -200,6 +266,8 @@ export default function SiteTrafficPage() {
           </button>
         </div>
       </div>
+
+      <MonitorFunnelTable funnel={data.funnel} loading={loading} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="閲覧数（ページビュー）" value={num(totals.views)} current={totals.views} previous={previous.views} />

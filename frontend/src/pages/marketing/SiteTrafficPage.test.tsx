@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { SiteClicks, SiteTraffic } from '../../features/marketing/hooks/useSiteTraffic'
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
@@ -118,4 +118,39 @@ describe('SiteTrafficPage', () => {
 
     expect(await screen.findByText('この画面を見る権限がありません')).toBeInTheDocument()
   })
+})
+
+it('Google検索広告への切り替えで、計測開始前の訪問と計測後の0件を区別する', async () => {
+  const counts = {
+    visitors: 7, tracked_visitors: 4, demo: 1, consult: 0, signup_click: 2,
+    registrations: 1, applications: 0, pro: 0,
+  }
+  mockStats({ data: empty, error: null })
+  const original = rpc.getMockImplementation()
+  rpc.mockImplementation((name: string) => name === 'monitor_funnel_stats'
+    ? Promise.resolve({
+      data: {
+        from: '2026-10-01T00:00:00+09:00',
+        segments: {
+          all: counts,
+          monitor_search: {
+            visitors: 3, tracked_visitors: 0, demo: 0, consult: 0, signup_click: 0,
+            registrations: 0, applications: 0, pro: 0,
+          },
+        },
+      },
+      error: null,
+    })
+    : original?.(name))
+
+  render(<SiteTrafficPage />)
+  const demo = (await screen.findByText('管理画面の体験版を開いた')).closest('tr')!
+  const consult = screen.getByText('LINE相談ボタンを押した').closest('tr')!
+  expect(within(demo).getByText('25.0%')).toBeInTheDocument()
+  expect(within(consult).getByText('0')).toBeInTheDocument()
+
+  fireEvent.change(screen.getByLabelText('流入元'), { target: { value: 'monitor_search' } })
+  const visits = screen.getByText('募集ページを見た').closest('tr')!
+  expect(within(visits).getByText('3')).toBeInTheDocument()
+  expect(within(consult).getAllByText('—')).toHaveLength(2)
 })

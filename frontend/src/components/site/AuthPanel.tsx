@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { linkMonitorVisitorAccount } from '../../lib/sitePageViews'
 import Toast from '../Toast'
 import { btnPrimary, textLink } from './ui'
 
@@ -149,6 +150,7 @@ export default function AuthPanel() {
         password,
       })
       if (signInError) throw signInError
+      linkMonitorVisitorAccount()
 
       setToast({ message: 'アカウントを作成しました', type: 'success' })
 
