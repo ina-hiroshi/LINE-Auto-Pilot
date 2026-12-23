@@ -92,7 +92,7 @@ export default function MonitorApplication() {
               お客様はLINEで空き時間を選んで予約できます。モニターの方には、設定のしやすさについてフォームでお答えいただきます。
             </p>
             <p className="mt-4 text-[14px] leading-relaxed text-ink-soft">
-              特典にはProプランの契約が必要です。LINEとの連携前と連携日から30日間は無料で、その後は有料です。
+              LINE予約は無料プランでも使えます。特典にはProプランの契約が必要です。LINEとの連携前と連携日から30日間は無料で、その後は有料です。
             </p>
             <div className="mt-5 grid gap-3 sm:mt-9">
               <button type="button" onClick={goToSignup} className={btnPrimary}>
