@@ -88,6 +88,7 @@ type CreateReservationWithCapacityCheckParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
   quoted_amount?: number | null
   excludeReservationId?: string
   preloadedGoogleClient?: GoogleClientType
@@ -120,8 +121,8 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     isManualRegistration,
   )
 
-  const lineAccountId = await fetchFirstLineAccountId(supabaseClient, store_id)
-  if (!lineAccountId && !isManualRegistration) {
+  const lineAccountId = params.isWebGuest ? null : await fetchFirstLineAccountId(supabaseClient, store_id)
+  if (!lineAccountId && !isManualRegistration && !params.isWebGuest) {
     throw new ClientVisibleError('この店舗に LINE アカウントが登録されていません')
   }
 
@@ -382,7 +383,7 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     p_staff_id: staff_id || null,
     p_menu_id: menu_id || null,
     p_memo: memo || '',
-    p_registration_type: isManualRegistration ? 'manual' : 'line',
+    p_registration_type: params.isWebGuest ? 'web' : isManualRegistration ? 'manual' : 'line',
     p_quoted_amount: quoted_amount,
     p_exclude_reservation_id: excludeReservationId || null,
   })
@@ -454,7 +455,7 @@ Reservation ID: ${reservationId}
 【メモ】
 ${memo || 'なし'}
 ------------------
-LINE ID: ${line_user_id}
+${line_user_id.startsWith('MANUAL_WEB_') ? 'Web予約' : 'LINE ID: ' + line_user_id}
 `.trim()
 
     const eventId = await createGoogleEvent(googleClient, {
@@ -489,6 +490,7 @@ export type CreateReservationParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleCreateReservation(
@@ -555,6 +557,7 @@ export async function handleCreateReservation(
     real_name,
     furigana,
     isManualRegistration,
+    isWebGuest: params.isWebGuest,
     quoted_amount,
     preloadedGoogleClient: googleClient,
   })
@@ -581,7 +584,7 @@ export async function handleCreateReservation(
     googleClient,
   )
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id,
     line_user_id,
     reservation_id: reservationId,
@@ -672,6 +675,7 @@ export type CancelReservationParams = {
   store_id?: string
   line_user_id?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleCancelReservation(
@@ -706,12 +710,17 @@ export async function handleCancelReservation(
     throw new ClientVisibleError('自分の予約のみキャンセルできます', 403)
   }
 
-  const { error } = await supabaseClient
+  const cancellation = supabaseClient
     .from('reservations')
     .update({ status: 'cancelled' })
     .eq('id', reservation_id)
     .eq('store_id', reservation.store_id)
-
+  if (params.isWebGuest) {
+    cancellation.eq('line_user_id', line_user_id).eq('registration_type', 'web')
+      .eq('status', 'confirmed').gt('start_time', new Date().toISOString())
+  }
+  const { data: cancelled, error } = params.isWebGuest ? await cancellation.select('id').maybeSingle() : await cancellation
+  if (params.isWebGuest && !cancelled) throw new ClientVisibleError('予約を取り消せませんでした', 409)
   if (error) throw new ClientVisibleError(toErrorMessage(error))
 
   if (reservation?.google_event_id) {
@@ -725,7 +734,7 @@ export async function handleCancelReservation(
     }
   }
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id: reservation.store_id,
     line_user_id: reservation.line_user_id,
     reservation_id,
@@ -752,6 +761,7 @@ export type UpdateReservationParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleUpdateReservation(
@@ -854,20 +864,23 @@ export async function handleUpdateReservation(
     real_name,
     furigana,
     isManualRegistration,
+    isWebGuest: params.isWebGuest,
     quoted_amount: resolvedQuoted,
     excludeReservationId: reservation_id,
     preloadedGoogleClient: googleClient,
   })
 
-  // 新予約が成功したので旧予約をキャンセル
-  const { error: cancelError } = await supabaseClient
-    .from('reservations')
-    .update({ status: 'cancelled' })
-    .eq('id', reservation_id)
-    .eq('store_id', store_id)
+  // Web予約では新旧の切り替えを予約作成のトランザクション内で行う。
+  if (!params.isWebGuest) {
+    const { error: cancelError } = await supabaseClient
+      .from('reservations')
+      .update({ status: 'cancelled' })
+      .eq('id', reservation_id)
+      .eq('store_id', store_id)
 
-  if (cancelError) {
-    console.error('Failed to cancel old reservation after new one created:', cancelError)
+    if (cancelError) {
+      console.error('Failed to cancel old reservation after new one created:', cancelError)
+    }
   }
 
   if (oldReservation?.google_event_id && googleClient) {
@@ -900,7 +913,7 @@ export async function handleUpdateReservation(
     googleClient,
   )
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id,
     line_user_id,
     reservation_id: newReservationId,

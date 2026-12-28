@@ -539,3 +539,7 @@ verify_jwt = false
 
 [functions.ec-site-chat]
 verify_jwt = false
+
+# Resend から宛先不明の知らせを受ける。JWT は付かないので、関数内で署名（RESEND_WEBHOOK_SECRET）を確かめる。
+[functions.resend-webhook]
+verify_jwt = false

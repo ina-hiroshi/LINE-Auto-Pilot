@@ -160,7 +160,7 @@ export function ReservationList({
                             : 'bg-gray-100 text-gray-600'
                         }`}
                       >
-                        {reservation.registration_type === 'manual' ? '手動登録' : 'LINE予約'}
+                        {reservation.registration_type === 'manual' ? '手動登録' : reservation.registration_type === 'web' ? 'Web予約' : 'LINE予約'}
                       </span>
                     </div>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1">

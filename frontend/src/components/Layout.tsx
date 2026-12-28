@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { LayoutDashboard, Settings, MessageSquare, Users, LogOut, Store, User, Code, Calendar, CreditCard, Grid, CalendarCheck, Send, Megaphone } from 'lucide-react'
+import { LayoutDashboard, Settings, MessageSquare, Users, LogOut, Store, User, Code, Calendar, CreditCard, Grid, CalendarCheck, Send, Megaphone, Inbox } from 'lucide-react'
 import Modal from './Modal'
 import Logo from './Logo'
 import UnsavedChangesProvider from './UnsavedChangesProvider'
 import { useUserFeatures } from '../hooks/useUserFeatures'
 import { useManualReplyCount } from '../features/messaging/hooks/useManualReplyCount'
+import { useWebInboxCount } from '../features/web-inbox/useWebInboxCount'
 
 type ProfileSummary = {
 	full_name: string | null
@@ -56,11 +57,14 @@ export default function Layout({ onExit }: { onExit?: () => void }) {
 
   // ダッシュボードの項目に出す「要対応」の件数
   const manualReplyCount = useManualReplyCount(store?.id ?? null)
+  const webInbox = useWebInboxCount(store?.id ?? null)
+  const badges: Record<string, number> = { '/': manualReplyCount, '/web-inbox': webInbox.count }
   
   // 基本ナビゲーション項目
   const baseNavItems = [
     { path: '/', label: 'ダッシュボード', icon: <LayoutDashboard size={20} /> },
     { path: '/reservations', label: '予約売上管理', icon: <Calendar size={20} /> },
+    ...(webInbox.enabled ? [{ path: '/web-inbox', label: 'Web相談', icon: <Inbox size={20} /> }] : []),
     { path: '/customers', label: '顧客一覧', icon: <Users size={20} /> },
     { path: '/message-campaigns', label: 'メッセージ配信', icon: <Send size={20} /> },
     { path: '/auto-responses', label: '自動応答', icon: <MessageSquare size={20} /> },
@@ -157,12 +161,12 @@ export default function Layout({ onExit }: { onExit?: () => void }) {
               >
                 {item.icon}
                 <span>{item.label}</span>
-                {item.path === '/' && manualReplyCount > 0 && (
+                {badges[item.path] > 0 && (
                   <span
                     className="ml-auto min-w-[1.5rem] rounded-full bg-red-500 px-1.5 py-0.5 text-center text-xs font-bold leading-tight text-white"
-                    aria-label={`要対応 ${manualReplyCount}件`}
+                    aria-label={`要対応 ${badges[item.path]}件`}
                   >
-                    {formatBadge(manualReplyCount)}
+                    {formatBadge(badges[item.path])}
                   </span>
                 )}
               </Link>
@@ -265,12 +269,12 @@ export default function Layout({ onExit }: { onExit?: () => void }) {
               >
                 <div className="relative flex items-center justify-center">
                   {item.icon && <item.icon.type size={18} {...item.icon.props} />}
-                  {item.path === '/' && manualReplyCount > 0 && (
+                  {badges[item.path] > 0 && (
                     <span
                       className="absolute -right-3 -top-2 min-w-[1.125rem] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[1.125rem] text-white ring-2 ring-primary-600"
-                      aria-label={`要対応 ${manualReplyCount}件`}
+                      aria-label={`要対応 ${badges[item.path]}件`}
                     >
-                      {formatBadge(manualReplyCount)}
+                      {formatBadge(badges[item.path])}
                     </span>
                   )}
                 </div>

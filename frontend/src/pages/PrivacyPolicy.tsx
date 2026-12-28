@@ -55,6 +55,10 @@ const PrivacyPolicy: React.FC = () => {
                   <h3 className="font-bold text-ink mb-2">利用ログ</h3>
                   <p className="text-sm text-ink-soft">サービスの利用状況、IPアドレス、ブラウザ情報、アクセス日時などのログ情報。</p>
                 </div>
+                <div className="p-4 bg-counter/60 rounded-xl border border-rule">
+                  <h3 className="font-bold text-ink mb-2">Web予約・Web相談の情報</h3>
+                  <p className="text-sm text-ink-soft">店舗のWebページから予約や質問をされた方のお名前、メールアドレス、予約の内容、質問の内容とAIとの会話、メールの送信結果。</p>
+                </div>
               </div>
             </section>
 
@@ -68,6 +72,7 @@ const PrivacyPolicy: React.FC = () => {
                   '本サービスの提供・運営（予約管理、メッセージ自動応答など）',
                   'Googleカレンダーとの同期機能の提供',
                   'ユーザーからのお問い合わせへの対応',
+                  'Web予約の受付と、予約・質問への店舗からの連絡',
                   'サービスの改善および新機能の開発',
                   '不正利用の防止およびセキュリティ対策'
                 ].map((item, index) => (
@@ -163,14 +168,21 @@ const PrivacyPolicy: React.FC = () => {
                 ))}
               </ul>
               <p className="text-sm text-ink-soft mb-4">
-                サービス提供のために必要な範囲で、以下の委託先に個人情報の取り扱いを委託する場合があります。
+                <p className="text-sm text-ink-soft mb-4">
+                    Web の利用者についての説明を足します。この1行を、次の4行に置き換えてください（字下げはまわりに合わせる）。
+                    店舗のWebページから予約や質問をされた場合、入力された情報と、質問の前のAIとの会話を、その予約先・質問先の店舗に提供します。
+                    質問と会話が店舗に届くのは、送信のボタンを押したときだけです。
+                </p>
+                <p className="text-sm text-ink-soft mb-4">
+                    （元の1行をそのまま）
+                </p>
               </p>
               <ul className="grid md:grid-cols-2 gap-3">
                 {[
                   { name: 'Supabase', desc: 'データベース・認証基盤' },
                   { name: 'Stripe', desc: '決済処理' },
                   { name: 'LINEヤフー株式会社', desc: 'メッセージング・ログイン' },
-                  { name: 'Resend', desc: 'メール認証' },
+                  { name: 'Resend', desc: 'メール認証、予約と質問に関するメールの送信' },
                   { name: 'Google LLC', desc: 'カレンダー API（ユーザーが連携を許可した場合のみ）、Gemini API（AI自動応答・分析でメッセージ内容を処理）、Google アナリティクス・Google 広告（Cookie 等を使ったサイトの利用状況と広告の効果の計測）' },
                   { name: 'Vercel Inc.', desc: 'Webアプリのホスティング' },
                   { name: 'QR Server（api.qrserver.com）', desc: '会員証のQRコード表示' },
@@ -196,6 +208,7 @@ const PrivacyPolicy: React.FC = () => {
                   'アカウント情報: サービス利用中は保持します。管理画面から退会された場合は即時、メール等でのご申請の場合は30日以内に削除します。',
                   'Google 連携トークン: 連携解除時、または退会時に失効・削除します。',
                   '予約・メッセージデータ: 管理画面から退会された場合は即時、メール等でのご申請の場合は30日以内に削除します。',
+                  'Web予約・Web相談の情報: 予約先・質問先の店舗が当サービスを利用している間は保持し、店舗が退会したときに削除します。ご本人からメール等で削除のご申請があった場合は30日以内に削除します。',
                   'アクセスログ: セキュリティ目的で最大90日間保持した後、自動削除します。',
                 ].map((item, index) => (
                   <li key={index} className="flex items-start gap-3 text-ink-soft">

@@ -17,7 +17,7 @@ export type Reservation = {
   quoted_amount?: number | null
   paid_amount?: number | null
   paid_at?: string | null
-  registration_type?: 'line' | 'manual'
+  registration_type?: 'line' | 'manual' | 'web'
   google_event_id?: string | null
   customer?: {
     display_name: string

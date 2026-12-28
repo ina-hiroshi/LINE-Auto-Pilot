@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import WebPublishing from '../components/WebPublishing'
 import { Loader2, Save } from 'lucide-react'
 import Toast from '../components/Toast'
 import { BookingPageTab, type BookingPageTabId } from '../features/line-settings/components/BookingPageTab'
@@ -432,6 +433,7 @@ export default function BookingSettingsPage() {
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-8">
         <div className="w-full">
+          {storeId && <WebPublishing storeId={storeId} />}
         <BookingPageTab
           activeTab={activeTab}
           onActiveTabChange={setActiveTab}

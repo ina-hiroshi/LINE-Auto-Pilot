@@ -9,6 +9,7 @@ import MessageCampaignDetail from './features/messaging/pages/MessageCampaignDet
 import MembershipCard from './pages/MembershipCard'
 import RichMenu from './pages/RichMenu'
 import BookingSettings from './pages/BookingSettings'
+import WebInboxPage from './pages/WebInboxPage'
 import Reservations from './pages/Reservations'
 
 // 通常版と体験版で店舗の画面を共有する。運営者専用の画面は App 側にだけ置く。
@@ -26,6 +27,7 @@ export function storeRoutes() {
       <Route path="/membership-card" element={<MembershipCard />} />
       <Route path="/rich-menu" element={<RichMenu />} />
       <Route path="/booking-settings" element={<BookingSettings />} />
+      <Route path="/web-inbox" element={<WebInboxPage />} />
     </>
   )
 }
