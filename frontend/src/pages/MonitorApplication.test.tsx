@@ -46,3 +46,12 @@ it('応募とは別に公式LINEの相談文と管理画面の体験版を開け
   expect(screen.getByRole('link', { name: '登録せずに管理画面を体験する' })).toHaveAttribute('href', '/monitor/demo')
   expect(screen.getByRole('link', { name: 'LINEを友だち追加して試す' })).toHaveAttribute('href', 'https://line.me/R/ti/p/@431cghfd')
 })
+
+it('空き日時を変更して最初の枠に戻せる', () => {
+  render(<MemoryRouter><MonitorApplication /></MemoryRouter>)
+  expect(screen.getByRole('button', { name: '1月16日（土）14:00' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: '1月17日（日）14:00' }))
+  expect(screen.getAllByText('1月17日（日）14:00')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: '1月14日（木）11:00' }))
+  expect(screen.getAllByText('1月14日（木）11:00')).toHaveLength(2)
+})
