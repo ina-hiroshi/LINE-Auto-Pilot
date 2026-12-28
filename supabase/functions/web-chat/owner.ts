@@ -84,7 +84,10 @@ export async function reply(db: SupabaseClient, store: Store, threadId: string, 
     p_owner_id: store.owner_id,
     p_text: text,
   })
-  if (error) throw new Error('Reply save failed')
+  if (error) {
+    if (error?.message === 'web_chat_limit') throw new ClientVisibleError('時間をおいてから再度お試しください', 429)
+    throw new Error('Reply save failed')
+  }
   if (!data) throw new ClientVisibleError('相談が見つかりません', 404)
   const email_sent = await mailReply(db, store, threadId, guest, text)
   await ping(threadId)
@@ -92,7 +95,8 @@ export async function reply(db: SupabaseClient, store: Store, threadId: string, 
 }
 
 export async function resend(db: SupabaseClient, store: Store, threadId: string) {
-  const { guest } = await findThread(db, store.id, threadId)
+  const { guest, needsReply } = await findThread(db, store.id, threadId)
+  if (!needsReply) throw new ClientVisibleError('この返信は送信済みです', 409)
   const lastMessage = await db.from('web_chat_messages').select('text').eq('thread_id', threadId).eq('role', 'staff').order(
     'id',
     { ascending: false },

@@ -40,6 +40,7 @@ function setup() {
     asked: '',
     mailOk: true,
     threadFound: true,
+    needsReply: true,
     append: { data: thread, error: null } as { data: unknown; error: unknown },
   }
   const mails: { to: string[]; subject: string; text: string }[] = []
@@ -55,7 +56,7 @@ function setup() {
     }
     if (q.table === 'web_booking_guests') return { data: guestRow, error: null }
     if (q.table === 'web_chat_threads') {
-      const one = { id: thread, needs_reply: true, preview: '質問です', updated_at: 'x', guest: guestRow }
+      const one = { id: thread, needs_reply: state.needsReply, preview: '質問です', updated_at: 'x', guest: guestRow }
       return { data: q.cardinality === 'many' ? [one] : state.threadFound ? one : null, error: null }
     }
     if (q.table === 'web_chat_messages') return { data: q.cardinality === 'many' ? [...rows] : rows[0], error: null }
@@ -239,6 +240,20 @@ Deno.test('返信メールを送れなければ要対応に戻し、再送でき
       thread,
       store,
     ])
+  }))
+
+Deno.test('返信の回数の上限に達したら、メールを送らずに断る', () =>
+  run(async ({ post, mails, state }) => {
+    state.append = { data: null, error: { message: 'web_chat_limit' } }
+    assertEquals((await post({ action: 'reply', thread_id: thread, message: '返信です' }, owner)).status, 429)
+    assertEquals(mails.length, 0)
+  }))
+
+Deno.test('届いた返信は再送できない（同じ人に何通も送らせない）', () =>
+  run(async ({ post, mails, state }) => {
+    state.needsReply = false
+    assertEquals((await post({ action: 'resend', thread_id: thread }, owner)).status, 409)
+    assertEquals(mails.length, 0)
   }))
 
 Deno.test('AIが答えられないときは、担当者への質問を選べる印を返す', () =>

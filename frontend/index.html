@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
 
     <!-- Google tag (gtag.js) -->
+    <!-- 予約・相談のリンクの鍵を、解析ツールが読む前に URL から外す -->
+    <script>
+      if (location.pathname.indexOf("/s/") === 0 && location.hash.indexOf("#t=") === 0) {
+        window.__guestLink = location.hash;
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-X7H9HNZ336"></script>
     <script>
       window.dataLayer = window.dataLayer || [];

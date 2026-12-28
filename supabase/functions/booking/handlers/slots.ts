@@ -8,21 +8,16 @@ import {
   getJstDayOfWeek,
   resolveStaffEffectiveHours,
   loadModifyExcludeContext,
-  reservationBlocksOverlap,
-  isExcludedGoogleEventForModify,
   type ModifyExcludeContext,
-  isOverlapping,
   isValidUUID,
   isValidDate,
-  isValidTime,
   getStoreSettings,
   getWorkingStaffForTimeSlot,
-  extractStaffFromGoogleEvent,
-  analyzeGoogleEventsForStaff,
   type BusinessHourSlot,
   type StaffInfo,
 } from './utils.ts'
-import { getGoogleCalendarClient, listGoogleEvents, deleteGoogleEvent } from './google-calendar.ts'
+import { deleteGoogleEvent, getGoogleCalendarClient } from './google-calendar.ts'
+import { isSlotOpen, loadBlocks } from './occupancy.ts'
 
 /** デプロイ確認用。ソース更新時に ISO 文字列を更新する */
 export const SLOTS_API_VERSION = '2026-05-21T15:00:00Z'
@@ -37,51 +32,6 @@ export type BookingParams = {
   menu_id?: string
   /** 予約変更時: この予約は重複判定から除外する */
   reservation_id?: string
-}
-
-type ReservationSlotRow = {
-  id: string
-  status: string
-  line_user_id: string
-  start_time: string
-  end_time: string
-  staff_id?: string | null
-}
-
-type GoogleEventRow = {
-  id?: string
-  start?: { dateTime?: string }
-  end?: { dateTime?: string }
-  summary?: string
-  description?: string
-}
-
-type BlockedSlotDebug = { time: string; reasons: string[] }
-
-function shouldCountReservationForOverlap(
-  r: ReservationSlotRow,
-  lineUserId: string | undefined,
-  modifyExclude?: ModifyExcludeContext
-): boolean {
-  if (modifyExclude && r.id === modifyExclude.reservationId) return false
-  if (r.status === 'temporary' && lineUserId && r.line_user_id === lineUserId) return false
-  return true
-}
-
-function formatGoogleEventLabel(e: GoogleEventRow): string {
-  const summary = e.summary ?? '(no title)'
-  const start = e.start?.dateTime ? formatTimeInJst(new Date(e.start.dateTime)) : '?'
-  const end = e.end?.dateTime ? formatTimeInJst(new Date(e.end.dateTime)) : '?'
-  return `${summary} (${start}-${end})`
-}
-
-function addBlockedReason(blocked: BlockedSlotDebug[], time: string, reason: string): void {
-  const entry = blocked.find((b) => b.time === time)
-  if (entry) {
-    if (!entry.reasons.includes(reason)) entry.reasons.push(reason)
-  } else {
-    blocked.push({ time, reasons: [reason] })
-  }
 }
 
 async function purgeOwnHoldsInModifyMode(
@@ -238,49 +188,14 @@ export async function handleGetAvailableSlots(
 
   const staffInfoList: StaffInfo[] = staffList || []
 
-  let query = supabaseClient
-    .from('reservations')
-    .select('id, start_time, end_time, status, line_user_id, staff_id')
-    .eq('store_id', store_id)
-    .neq('status', 'cancelled')
-    .lt('start_time', dayEnd)
-    .gt('end_time', dayStart)
-
-  if (staff_id) {
-    query = query.eq('staff_id', staff_id)
-  }
-
-  if (excludeReservationId) {
-    query = query.neq('id', excludeReservationId)
-  }
-
-  const { data: reservations, error } = await query
-  if (error) throw new ClientVisibleError(toErrorMessage(error))
-
-  const blockingReservations = (reservations ?? []).filter(
-    (r) => !excludeReservationId || r.id !== excludeReservationId
-  )
-
-  let holdQuery = supabaseClient
-    .from('temporary_holds')
-    .select('start_time, end_time, line_user_id, staff_id')
-    .eq('store_id', store_id)
-    .gt('expires_at', new Date().toISOString())
-    .lt('start_time', dayEnd)
-    .gt('end_time', dayStart)
-
-  if (staff_id) {
-    holdQuery = holdQuery.eq('staff_id', staff_id)
-  }
-
-  const { data: holds } = await holdQuery
-
-  const googleClient = await getGoogleCalendarClient(supabaseClient, store_id)
-  let googleEvents: GoogleEventRow[] = []
-  if (googleClient) {
-    googleEvents = await listGoogleEvents(googleClient, dayStart, dayEnd)
-  }
-
+  const blocks = await loadBlocks(supabaseClient, {
+    store_id,
+    from: new Date(dayStart),
+    to: new Date(dayEnd),
+    staff: staffInfoList,
+    line_user_id,
+    excludeReservationId,
+  })
   let effectiveHours: BusinessHourSlot[] = []
 
   if (staff_id) {
@@ -328,7 +243,7 @@ export async function handleGetAvailableSlots(
   }
 
   const slots: { time: string; available: boolean }[] = []
-  const blocked: BlockedSlotDebug[] = []
+  const staffMode = !!staff_id || (staffInfoList.length > 0 && storeSettings.booking_enable_staff === true)
 
   for (const hourRange of effectiveHours) {
     const rangeStart = toJstDate(date, hourRange.start)
@@ -337,203 +252,16 @@ export async function handleGetAvailableSlots(
     for (let cursor = new Date(rangeStart); cursor < rangeEnd; cursor = new Date(cursor.getTime() + slotInterval * 60000)) {
       const slotEnd = new Date(cursor.getTime() + durationMinutes * 60000)
       if (slotEnd > rangeEnd) {
-        if (includeDebug) {
-          addBlockedReason(blocked, formatTimeInJst(cursor), `working_hours:slot_end_${formatTimeInJst(slotEnd)}_exceeds_${hourRange.end}`)
-        }
         continue
       }
 
-      const hhmm = formatTimeInJst(cursor)
-      const slotReasons: string[] = []
-
-      const overlappingReservations = blockingReservations.filter((r: ReservationSlotRow) => {
-        if (!shouldCountReservationForOverlap(r, line_user_id, modifyExclude)) return false
-        return reservationBlocksOverlap(r, cursor, slotEnd, modifyExclude, line_user_id)
-      })
-
-      for (const r of overlappingReservations) {
-        slotReasons.push(`reservation:${r.id}:${formatTimeInJst(new Date(r.start_time))}-${formatTimeInJst(new Date(r.end_time))}`)
-      }
-
-      const overlappingHolds = (holds || []).filter((h: { line_user_id: string; start_time: string; end_time: string; staff_id?: string | null }) => {
-        if (isModifyMode && line_user_id && h.line_user_id === line_user_id) return false
-        if (h.line_user_id === line_user_id) return false
-        const holdStart = new Date(h.start_time)
-        const holdEnd = new Date(h.end_time)
-        return isOverlapping(cursor, slotEnd, holdStart, holdEnd)
-      })
-
-      for (const h of overlappingHolds) {
-        slotReasons.push(`hold:${h.line_user_id}:${formatTimeInJst(new Date(h.start_time))}-${formatTimeInJst(new Date(h.end_time))}`)
-      }
-
-      const relevantGoogleEvents = googleEvents.filter((e: GoogleEventRow) => {
-        if (!e.start?.dateTime || !e.end?.dateTime) return false
-        if (isExcludedGoogleEventForModify(e, line_user_id, modifyExclude)) return false
-        const resStart = new Date(e.start.dateTime)
-        const resEnd = new Date(e.end.dateTime)
-        return isOverlapping(cursor, slotEnd, resStart, resEnd)
-      })
-
-      let capacityLimit: number
-      let totalOverlap: number
-
-      if (staff_id) {
-        capacityLimit = 1
-        const staffInfo = staffInfoList.find(s => s.id === staff_id)
-        const staffGoogleEvents = staffInfo
-          ? relevantGoogleEvents.filter(e => extractStaffFromGoogleEvent(e, [staffInfo]) !== null)
-          : []
-
-        for (const e of staffGoogleEvents) {
-          slotReasons.push(`google:${formatGoogleEventLabel(e)}`)
-        }
-
-        // スタッフ未特定の Google イベントも staff_id モードではブロックしない（extractStaff ベース）
-        totalOverlap = overlappingReservations.length + overlappingHolds.length + staffGoogleEvents.length
-      } else if (staffInfoList.length === 0 || storeSettings.booking_enable_staff !== true) {
-        capacityLimit = storeSettings?.capacity_per_slot ?? 10
-
-        const nullStaffReservations = blockingReservations.filter((r: ReservationSlotRow) => {
-          if (!shouldCountReservationForOverlap(r, line_user_id, modifyExclude)) return false
-          if (r.staff_id) return false
-          return reservationBlocksOverlap(r, cursor, slotEnd, modifyExclude, line_user_id)
-        })
-
-        slotReasons.length = 0
-        for (const r of nullStaffReservations) {
-          slotReasons.push(`reservation:${r.id}:${formatTimeInJst(new Date(r.start_time))}-${formatTimeInJst(new Date(r.end_time))}`)
-        }
-
-        const nullStaffHolds = (holds || []).filter((h: { line_user_id: string; start_time: string; end_time: string; staff_id?: string | null }) => {
-          if (h.line_user_id === line_user_id) return false
-          if (h.staff_id) return false
-          const holdStart = new Date(h.start_time)
-          const holdEnd = new Date(h.end_time)
-          return isOverlapping(cursor, slotEnd, holdStart, holdEnd)
-        })
-
-        for (const h of nullStaffHolds) {
-          slotReasons.push(`hold:${h.line_user_id}`)
-        }
-
-        totalOverlap = nullStaffReservations.length + nullStaffHolds.length
-      } else {
-        const workingStaff = await getWorkingStaffForTimeSlot(
-          supabaseClient,
-          store_id,
-          date,
-          cursor,
-          slotEnd
-        )
-
-        if (workingStaff.length === 0) {
-          if (includeDebug) addBlockedReason(blocked, hhmm, 'working_hours:no_staff_on_shift')
-          slots.push({ time: hhmm, available: false })
-          continue
-        }
-
-        const internalBookedStaffIds = blockingReservations
-          .filter((r: ReservationSlotRow) => {
-            if (!shouldCountReservationForOverlap(r, line_user_id, modifyExclude)) return false
-            return reservationBlocksOverlap(r, cursor, slotEnd, modifyExclude, line_user_id) && r.staff_id
-          })
-          .map((r: { staff_id?: string }) => r.staff_id)
-          .filter(Boolean) as string[]
-
-        const holdBookedStaffIds = (holds || [])
-          .filter((h: { line_user_id: string; start_time: string; end_time: string; staff_id?: string }) => {
-            if (isModifyMode && line_user_id && h.line_user_id === line_user_id) return false
-            if (h.line_user_id === line_user_id) return false
-            const holdStart = new Date(h.start_time)
-            const holdEnd = new Date(h.end_time)
-            return isOverlapping(cursor, slotEnd, holdStart, holdEnd) && h.staff_id
-          })
-          .map((h: { staff_id?: string }) => h.staff_id)
-          .filter(Boolean) as string[]
-
-        const { identifiedStaffIds, unknownEventCount } = analyzeGoogleEventsForStaff(
-          relevantGoogleEvents,
-          staffInfoList,
-          cursor,
-          slotEnd
-        )
-
-        for (const staffId of internalBookedStaffIds) {
-          const name = staffInfoList.find(s => s.id === staffId)?.name ?? staffId
-          slotReasons.push(`reservation:staff:${name}`)
-        }
-        for (const staffId of holdBookedStaffIds) {
-          const name = staffInfoList.find(s => s.id === staffId)?.name ?? staffId
-          slotReasons.push(`hold:staff:${name}`)
-        }
-        for (const e of relevantGoogleEvents) {
-          const staff = extractStaffFromGoogleEvent(e, staffInfoList)
-          if (staff) slotReasons.push(`google:staff:${staff.name}:${formatGoogleEventLabel(e)}`)
-        }
-        if (unknownEventCount > 0) {
-          slotReasons.push(`google:unknown:${unknownEventCount}`)
-        }
-
-        const bookedStaffSet = new Set([...internalBookedStaffIds, ...holdBookedStaffIds, ...identifiedStaffIds])
-        const availableStaffCount = workingStaff.length - bookedStaffSet.size - unknownEventCount
-        capacityLimit = Math.max(0, availableStaffCount)
-        totalOverlap = 0
-
-        if (availableStaffCount <= 0 && slotReasons.length === 0) {
-          slotReasons.push('capacity:all_staff_busy')
-        }
-      }
-
-      const available = totalOverlap < capacityLimit
-      slots.push({ time: hhmm, available })
-
-      if (includeDebug && !available) {
-        if (slotReasons.length > 0) {
-          for (const reason of slotReasons) {
-            addBlockedReason(blocked, hhmm, reason)
-          }
-        } else if (totalOverlap >= capacityLimit) {
-          addBlockedReason(blocked, hhmm, `capacity:overlap_${totalOverlap}_limit_${capacityLimit}`)
-        }
-      }
+      const working = staffMode ? await getWorkingStaffForTimeSlot(supabaseClient, store_id, date, cursor, slotEnd) : []
+      const available = isSlotOpen(cursor, slotEnd, blocks, { capacity: storeSettings.capacity_per_slot ?? 10, staffMode, working, staffId: staff_id })
+      slots.push({ time: formatTimeInJst(cursor), available })
     }
   }
 
-  const responseBody: Record<string, unknown> = {
-    version: SLOTS_API_VERSION,
-    slots,
-  }
-
-  if (includeDebug) {
-    // get_available_slots は無認証で呼べる公開アクションであり、reservation_id を
-    // 渡すだけで isModifyMode = true になる（所有者確認はしていない、意図的な仕様。
-    // 上の modifyReservationFlow のコメント参照）。そのため _debug は他の顧客の
-    // LINE user ID・予約時間帯・Googleカレンダーの内容（氏名を含み得る）を漏らす
-    // 情報漏洩になり得るため、レスポンスボディには含めずサーバーログのみに出力する。
-    console.log('[Booking] get_available_slots debug:', JSON.stringify({
-      received: {
-        reservation_id: reservation_id ?? null,
-        staff_id: staff_id ?? null,
-        line_user_id: line_user_id ?? null,
-        date,
-        menu_id: menu_id ?? null,
-        menu_duration: durationMinutes,
-      },
-      modifyExclude: modifyExclude ?? null,
-      purgedOwnHolds,
-      slotEvaluationMode: staff_id ? 'single_staff' : (
-        staffInfoList.length === 0 || storeSettings.booking_enable_staff !== true
-          ? 'store_capacity'
-          : 'multi_staff'
-      ),
-      blockingReservationCount: blockingReservations.length,
-      googleEventCount: googleEvents.length,
-      blocked,
-    }))
-  }
-
-  return new Response(JSON.stringify(responseBody), {
+  return new Response(JSON.stringify({ version: SLOTS_API_VERSION, slots }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }

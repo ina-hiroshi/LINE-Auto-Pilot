@@ -48,7 +48,7 @@ for (const auth of [{ verifiedUserId: 'U-victim' }, { isManualRegistration: true
   Deno.test(`仮押さえ: 本人と認可済み管理者は変更できる ${JSON.stringify(auth)}`, async () => {
     // 重複照会には配列、変更対象照会には予約を返す。
     const client = createFakeSupabase((q) => {
-      if (q.table === 'reservations' && !q.cardinality) return { data: [], error: null }
+      if (q.table === 'reservations' && q.cardinality === 'many') return { data: [], error: null }
       if (q.table === 'reservations') return { data: {
         id: RESERVATION, store_id: STORE, line_user_id: 'U-victim', status: 'confirmed',
         staff_id: null, google_event_id: null, start_time: `${date()}T01:00:00Z`, end_time: `${date()}T02:00:00Z`,

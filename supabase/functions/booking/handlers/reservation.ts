@@ -1,4 +1,5 @@
 import { issueLinkMessage } from './link.ts'
+import { requireOpenSlot } from './occupancy.ts'
 import type { SupabaseClientType } from '../../_shared/types.ts'
 import { ClientVisibleError, toErrorMessage } from '../../_shared/error-utils.ts'
 import type { CorsHeaders } from './types.ts'
@@ -8,19 +9,11 @@ import {
   isValidTime,
   isPastDate,
   isWithinMaxBookingDays,
-  isOverlapping,
-  isExcludedGoogleEventForModify,
   loadModifyExcludeContext,
-  type ModifyExcludeContext,
   getStoreSettings,
-  getWorkingStaffForTimeSlot,
-  extractStaffFromGoogleEvent,
-  analyzeGoogleEventsForStaff,
-  type StaffInfo,
 } from './utils.ts'
 import {
   getGoogleCalendarClient,
-  listGoogleEvents,
   createGoogleEvent,
   deleteGoogleEvent,
 } from './google-calendar.ts'
@@ -159,196 +152,18 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     ? preloadedGoogleClient
     : await getGoogleCalendarClient(supabaseClient, store_id)
 
-  let modifyExclude: ModifyExcludeContext | undefined
-  if (excludeReservationId) {
-    modifyExclude = await loadModifyExcludeContext(supabaseClient, store_id, excludeReservationId)
-  }
-
-  if (staff_id) {
-    const capacityLimit = 1
-
-    let overlapQuery = supabaseClient
-      .from('reservations')
-      .select('id')
-      .eq('store_id', store_id)
-      .eq('staff_id', staff_id)
-      .neq('status', 'cancelled')
-      .neq('status', 'temporary')
-      .lt('start_time', endDateTime.toISOString())
-      .gt('end_time', startDateTime.toISOString())
-
-    if (excludeReservationId) {
-      overlapQuery = overlapQuery.neq('id', excludeReservationId)
-    }
-
-    const { data: overlapReservations, error: overlapError } = await overlapQuery
-    if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-    const { data: conflictingHolds } = await supabaseClient
-      .from('temporary_holds')
-      .select('id, line_user_id')
-      .eq('store_id', store_id)
-      .eq('staff_id', staff_id)
-      .gt('expires_at', new Date().toISOString())
-      .lt('start_time', endDateTime.toISOString())
-      .gt('end_time', startDateTime.toISOString())
-
-    const otherUsersHold = (conflictingHolds || []).filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-
-    let googleConflictCount = 0
-    if (googleClient) {
-      const { data: staffInfo } = await supabaseClient
-        .from('staff_members')
-        .select('id, name')
-        .eq('id', staff_id)
-        .maybeSingle()
-
-      if (staffInfo) {
-        const googleEvents = await listGoogleEvents(googleClient, startDateTime.toISOString(), endDateTime.toISOString())
-        const staffGoogleEvents = googleEvents.filter((e: { id?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; summary?: string; description?: string }) => {
-          if (!e.start?.dateTime || !e.end?.dateTime) return false
-          if (isExcludedGoogleEventForModify(e, line_user_id, modifyExclude)) return false
-          const eventStart = new Date(e.start.dateTime)
-          const eventEnd = new Date(e.end.dateTime)
-          if (!isOverlapping(startDateTime, endDateTime, eventStart, eventEnd)) return false
-
-          const foundStaff = extractStaffFromGoogleEvent(e, [staffInfo])
-          return foundStaff !== null
-        })
-        googleConflictCount = staffGoogleEvents.length
-      }
-    }
-
-    if ((overlapReservations?.length ?? 0) + otherUsersHold.length + googleConflictCount >= capacityLimit) {
-      throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-    }
-  } else {
-    const { data: activeStaffMembers } = await supabaseClient
-      .from('staff_members')
-      .select('id')
-      .eq('store_id', store_id)
-      .eq('is_active', true)
-      .limit(1)
-
-    const hasNoStaffRegistered = !activeStaffMembers || activeStaffMembers.length === 0
-    const useStoreCapacityUnassigned =
-      hasNoStaffRegistered || storeSettings.booking_enable_staff !== true
-
-    if (useStoreCapacityUnassigned) {
-      // スタッフ未登録、またはスタッフ指名OFF: create_reservation_atomic と同じ店舗枠 (capacity_per_slot)
-      const capacityLimit = storeSettings?.capacity_per_slot ?? 10
-
-      let overlapQuery = supabaseClient
-        .from('reservations')
-        .select('id')
-        .eq('store_id', store_id)
-        .is('staff_id', null)
-        .neq('status', 'cancelled')
-        .neq('status', 'temporary')
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      if (excludeReservationId) {
-        overlapQuery = overlapQuery.neq('id', excludeReservationId)
-      }
-
-      const { data: overlapReservations, error: overlapError } = await overlapQuery
-      if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-      const { data: conflictingHolds } = await supabaseClient
-        .from('temporary_holds')
-        .select('id, line_user_id')
-        .eq('store_id', store_id)
-        .is('staff_id', null)
-        .gt('expires_at', new Date().toISOString())
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      const otherUsersHold = (conflictingHolds || []).filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-
-      if ((overlapReservations?.length ?? 0) + otherUsersHold.length >= capacityLimit) {
-        throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-      }
-    } else {
-      const workingStaff = await getWorkingStaffForTimeSlot(
-        supabaseClient,
-        store_id,
-        date,
-        startDateTime,
-        endDateTime
-      )
-
-      if (workingStaff.length === 0) {
-        throw new ClientVisibleError('この時間帯に対応可能なスタッフがいません')
-      }
-
-      let overlapQuery = supabaseClient
-        .from('reservations')
-        .select('staff_id')
-        .eq('store_id', store_id)
-        .neq('status', 'cancelled')
-        .neq('status', 'temporary')
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      if (excludeReservationId) {
-        overlapQuery = overlapQuery.neq('id', excludeReservationId)
-      }
-
-      const { data: overlapReservations, error: overlapError } = await overlapQuery
-      if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-      const internalBookedStaffIds = (overlapReservations || [])
-        .map((r: { staff_id?: string }) => r.staff_id)
-        .filter(Boolean) as string[]
-
-      const { data: conflictingHolds } = await supabaseClient
-        .from('temporary_holds')
-        .select('staff_id, line_user_id')
-        .eq('store_id', store_id)
-        .gt('expires_at', new Date().toISOString())
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      const holdBookedStaffIds = (conflictingHolds || [])
-        .filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-        .map((h: { staff_id?: string }) => h.staff_id)
-        .filter(Boolean) as string[]
-
-      const { data: staffList } = await supabaseClient
-        .from('staff_members')
-        .select('id, name')
-        .eq('store_id', store_id)
-        .eq('is_active', true)
-
-      let googleBookedStaffIds: string[] = []
-      let unknownEventCount = 0
-
-      if (googleClient && staffList) {
-        const googleEvents = (await listGoogleEvents(googleClient, startDateTime.toISOString(), endDateTime.toISOString()))
-          .filter((e: { id?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; summary?: string; description?: string }) => {
-            return !isExcludedGoogleEventForModify(e, line_user_id, modifyExclude)
-          })
-
-        const { identifiedStaffIds, unknownEventCount: unknown } = analyzeGoogleEventsForStaff(
-          googleEvents,
-          staffList as StaffInfo[],
-          startDateTime,
-          endDateTime
-        )
-        googleBookedStaffIds = identifiedStaffIds
-        unknownEventCount = unknown
-      }
-
-      const bookedStaffSet = new Set([...internalBookedStaffIds, ...holdBookedStaffIds, ...googleBookedStaffIds])
-      const availableStaffCount = workingStaff.length - bookedStaffSet.size - unknownEventCount
-
-      if (availableStaffCount <= 0) {
-        throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-      }
-    }
-  }
-
+  // 変更できる予約かを確かめる（取り消し済みや他店のものなら例外になる）
+  if (excludeReservationId) await loadModifyExcludeContext(supabaseClient, store_id, excludeReservationId)
+  const checked = await requireOpenSlot(supabaseClient, {
+    store_id,
+    date,
+    start: startDateTime,
+    end: endDateTime,
+    staff_id,
+    line_user_id,
+    excludeReservationId,
+    settings: storeSettings
+  })
   const { data: userHolds } = await supabaseClient
     .from('temporary_holds')
     .select('google_event_id')
@@ -386,6 +201,9 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     p_registration_type: params.isWebGuest ? 'web' : isManualRegistration ? 'manual' : 'line',
     p_quoted_amount: quoted_amount,
     p_exclude_reservation_id: excludeReservationId || null,
+    p_staff_mode: checked.staff_mode,
+    p_working: checked.working,
+    p_external: checked.external,
   })
 
   if (rpcError) {

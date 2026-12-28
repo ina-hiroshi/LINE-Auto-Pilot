@@ -68,6 +68,10 @@ begin
     if target_id is null then return null; end if;
     insert into public.web_chat_messages (thread_id, role, text)
       values (target_id, 'staff', p_text);
+      if (select count(*) from public.web_chat_messages where thread_id = target_id
+        and role = 'staff' and created_at >= clock_timestamp() - interval '1 hour') > 30 then
+        raise exception 'web_chat_limit';
+      end if;
   else
     return null;
   end if;

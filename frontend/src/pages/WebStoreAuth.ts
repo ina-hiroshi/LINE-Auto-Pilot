@@ -61,6 +61,12 @@ export async function request<T>(storeId: string, action: Operation, fields: Rec
 }
 
 /** メールのリンク（#t=鍵）か、このブラウザに残した鍵を読む */
+declare global {
+  interface Window {
+    /** index.html の最初のスクリプトが URL から外した、リンクの鍵 */
+    __guestLink?: string
+  }
+}
 export function readToken(storeId: string, hash: string): string {
   const linked = hash.startsWith('#t=') ? hash.slice(3) : ''
   if (/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(linked)) {
@@ -71,7 +77,7 @@ export function readToken(storeId: string, hash: string): string {
 }
 
 export function useGuest(storeId: string) {
-  const [token, setToken] = useState(() => readToken(storeId, window.location.hash))
+  const [token, setToken] = useState(() => readToken(storeId, window.__guestLink ?? window.location.hash))
   useEffect(() => {
     // 画面の共有や履歴から鍵が漏れないよう、読んだあとは URL から消す。
     if (window.location.hash.startsWith('#t=')) {

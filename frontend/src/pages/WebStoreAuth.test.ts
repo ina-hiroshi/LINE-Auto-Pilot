@@ -1,5 +1,7 @@
+import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { request, RetryLater, sendWithWait } from './WebStoreAuth'
+import html from '../../index.html?raw'
+import { request, RetryLater, sendWithWait, useGuest } from './WebStoreAuth'
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke } } }))
@@ -48,5 +50,26 @@ describe('続けて質問したとき', () => {
     const send = vi.fn().mockRejectedValue(new Error('失敗'))
     await expect(sendWithWait(send, () => {})).rejects.toThrow('失敗')
     expect(send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('解析ツールに鍵を渡さない', () => {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1]
+  const run = (path: string, hash: string) => {
+    window.history.replaceState(null, '', path + hash)
+    delete window.__guestLink
+    new Function(script)()
+    return [window.__guestLink, window.location.hash]
+  }
+  it('最初のスクリプトが、ほかの読み込みより前に鍵を URL から外す', () => {
+    expect(html.indexOf(script)).toBeLessThan(html.indexOf('googletagmanager'))
+    expect(run('/s/store/book', '#t=abc')).toEqual(['#t=abc', ''])
+    expect(run('/privacy', '#t=abc')).toEqual([undefined, '#t=abc'])
+    expect(run('/s/store/book', '#menu')).toEqual([undefined, '#menu'])
+  })
+  it('外した鍵で画面を開ける', () => {
+    window.__guestLink = '#t=' + '1'.repeat(8) + '-1111-4111-8111-111111111111.' + 'a'.repeat(64)
+    const { result } = renderHook(() => useGuest('link-store'))
+    expect(result.current.token).toBe(window.__guestLink!.slice(3))
   })
 })

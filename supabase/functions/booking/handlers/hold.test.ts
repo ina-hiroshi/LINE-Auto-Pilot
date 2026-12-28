@@ -26,6 +26,17 @@ type World = {
   menu?: Record<string, unknown> | null
 }
 
+/** 予約しようとする 11:00 の枠に重なる行 */
+const busy = (over: Record<string, unknown>) => ({
+  status: 'confirmed',
+  line_user_id: 'U-other',
+  staff_id: null,
+  google_event_id: null,
+  start_time: new Date(`${futureDate()}T11:00:00+09:00`).toISOString(),
+  end_time: new Date(`${futureDate()}T12:00:00+09:00`).toISOString(),
+  ...over,
+})
+
 function setup(world: World = {}) {
   const {
     store = {
@@ -168,7 +179,7 @@ Deno.test('メニューの所要時間が 0 でも枠間隔にフォールバッ
 // ---- スタッフ指名時の空き判定 ----
 
 Deno.test('指名スタッフに重なる確定予約があれば埋まっていると返す', async () => {
-  const fake = setup({ reservations: [{ id: 'r1' }] })
+  const fake = setup({ reservations: [busy({ id: 'r1', staff_id: STAFF })] })
   await expectClientError(
     () => hold(fake, { staff_id: STAFF }),
     'この時間帯の予約枠が埋まっています',
@@ -176,7 +187,7 @@ Deno.test('指名スタッフに重なる確定予約があれば埋まってい
 })
 
 Deno.test('指名スタッフに他人の仮押さえがあれば埋まっていると返す', async () => {
-  const fake = setup({ holds: [{ id: 'h1', line_user_id: 'U-other' }] })
+  const fake = setup({ holds: [busy({ staff_id: STAFF })] })
   await expectClientError(
     () => hold(fake, { staff_id: STAFF }),
     'この時間帯の予約枠が埋まっています',
@@ -189,15 +200,13 @@ Deno.test('自分の仮押さえは自分を塞がない（選び直しても取
   assertEquals(res.status, 200)
 })
 
-Deno.test('指名時はキャンセル済み・仮予約を重複判定から除く条件で問い合わせる', async () => {
+Deno.test('重複の判定では、自店のキャンセルされていない予約だけを読む', async () => {
   const fake = setup()
   await hold(fake, { staff_id: STAFF })
 
   const q = fake.find('reservations')[0]
-  const neqStatus = q.filters.filter((f) => f.op === 'neq' && f.column === 'status').map((f) => f.value)
-  assertEquals(neqStatus.sort(), ['cancelled', 'temporary'])
+  assertEquals(q.filters.filter((f) => f.op === 'neq').map((f) => [f.column, f.value]), [['status', 'cancelled']])
   assertEquals(fake.filterValue(q, 'store_id'), STORE)
-  assertEquals(fake.filterValue(q, 'staff_id'), STAFF)
 })
 
 Deno.test('期限切れの仮押さえは競合として数えない条件で問い合わせる', async () => {
@@ -215,7 +224,7 @@ Deno.test('スタッフ未登録なら店舗の同時受入数で判定する', 
   const fake = setup({
     staffMembers: [],
     store: { slot_interval_minutes: 60, capacity_per_slot: 2, max_booking_days: 60, booking_enable_staff: true },
-    reservations: [{ id: 'r1' }],
+    reservations: [busy({ id: 'r1' })],
   })
   // 上限2に対し既存1件 → まだ取れる
   const res = await hold(fake, {})
@@ -226,7 +235,7 @@ Deno.test('店舗の同時受入数に達していれば断る', async () => {
   const fake = setup({
     staffMembers: [],
     store: { slot_interval_minutes: 60, capacity_per_slot: 2, max_booking_days: 60, booking_enable_staff: true },
-    reservations: [{ id: 'r1' }, { id: 'r2' }],
+    reservations: [busy({ id: 'r1' }), busy({ id: 'r2' })],
   })
   await expectClientError(() => hold(fake, {}), 'この時間帯の予約枠が埋まっています')
 })
@@ -234,19 +243,17 @@ Deno.test('店舗の同時受入数に達していれば断る', async () => {
 Deno.test('スタッフ機能オフなら登録があっても店舗容量で判定する', async () => {
   const fake = setup({
     store: { slot_interval_minutes: 60, capacity_per_slot: 1, max_booking_days: 60, booking_enable_staff: false },
-    reservations: [{ id: 'r1' }],
+    reservations: [busy({ id: 'r1' })],
   })
   await expectClientError(() => hold(fake, {}), 'この時間帯の予約枠が埋まっています')
 })
 
-Deno.test('指名なし店舗容量では担当なしの予約だけを数える', async () => {
-  const fake = setup({ staffMembers: [], store: {
-    slot_interval_minutes: 60, capacity_per_slot: 2, max_booking_days: 60, booking_enable_staff: true,
-  } })
-  await hold(fake, {})
-
-  const q = fake.find('reservations')[0]
-  assertEquals(q.filters.some((f) => f.op === 'is' && f.column === 'staff_id' && f.value === null), true)
+Deno.test('店舗容量では、担当の付いた予約も同じ時間の1件として数える', async () => {
+  const fake = setup({
+    store: { slot_interval_minutes: 60, capacity_per_slot: 1, max_booking_days: 60, booking_enable_staff: false },
+    reservations: [busy({ id: 'r1', staff_id: STAFF })],
+  })
+  await expectClientError(() => hold(fake, {}), 'この時間帯の予約枠が埋まっています')
 })
 
 Deno.test('スタッフ機能オンで誰も出勤していなければその旨を返す', async () => {
