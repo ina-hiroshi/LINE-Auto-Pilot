@@ -14,12 +14,7 @@ const bookingTerms = /予約|空き|空いて|空席|日程|日時|確定|受付
 
 export async function aiReply(db: SupabaseClient, storeId: string, message: string, req: Request): Promise<Answer> {
   if (bookingTerms.test(message)) return booking
-  const { data: settings, error } = await db.from('ai_settings')
-    .select('is_enabled,tone,persona_prompt').eq('store_id', storeId).maybeSingle()
-  const key = Deno.env.get('GEMINI_API_KEY')
-  if (error || !settings?.is_enabled || !key) return fallback
   try {
-    await requirePaidAiPlan(db, storeId)
     const ip = getClientIp(req)
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -39,6 +34,11 @@ export async function aiReply(db: SupabaseClient, storeId: string, message: stri
       p_message_hash: simpleHash(message),
     })
     if (limitError || reserved !== true) throw new ClientVisibleError('しばらく待ってからお試しください。', 429)
+    const { data: settings, error } = await db.from('ai_settings')
+      .select('is_enabled,tone,persona_prompt').eq('store_id', storeId).maybeSingle()
+    const key = Deno.env.get('GEMINI_API_KEY')
+    if (error || !settings?.is_enabled || !key) return fallback
+    await requirePaidAiPlan(db, storeId)
     // ECと共通の店舗別Webチャット枠を利用する。
     await reserveAiGeneration(db, storeId, 'ec-site-chat')
     const reply = await generateAIResponse(

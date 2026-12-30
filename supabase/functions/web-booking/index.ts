@@ -57,9 +57,6 @@ async function processRequest(db: SupabaseClientType, input: Record<string, unkn
         '予約の確認',
         storeLink(storeId, 'book', changed.token),
         '',
-        'お店への質問',
-        storeLink(storeId, 'chat', changed.token),
-        '',
         '心当たりがない場合は、このメールを破棄してください。',
       ].join('\n'),
     )

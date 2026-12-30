@@ -54,17 +54,11 @@ async function signed(body: string) {
   })
 }
 
-Deno.test('宛先不明のメールを記録し、相談を要対応に戻す', async () => {
+Deno.test('宛先不明のメールを記録する', async () => {
   const old = Deno.env.get('RESEND_WEBHOOK_SECRET')
   try {
     Deno.env.set('RESEND_WEBHOOK_SECRET', secret)
-    const db = createFakeSupabase((q) =>
-      q.table === 'web_booking_guests'
-        ? { data: { id: 'guest' }, error: null }
-        : q.table === 'web_chat_threads'
-        ? { data: { id: 'thread' }, error: null }
-        : undefined
-    )
+    const db = createFakeSupabase(() => ({ data: null, error: null }))
     const handler = createHandler(db.client)
     assertEquals((await handler(new Request('https://example.com', { method: 'POST', body: '{}' }))).status, 401)
     assertEquals((await handler(await signed(JSON.stringify({ type: 'email.delivered', data: { email_id: 'm' } })))).status, 200)
@@ -72,8 +66,7 @@ Deno.test('宛先不明のメールを記録し、相談を要対応に戻す', 
     assertEquals((await handler(await signed(JSON.stringify({ type: 'email.bounced', data: { email_id: 'm' } })))).status, 200)
     assertEquals(db.queries[0].payload, { mail_state: 'bounced' })
     assertEquals(db.filterValue(db.queries[0], 'mail_id'), 'm')
-    assertEquals(db.queries[1].payload, { needs_reply: true })
-    assertEquals(db.filterValue(db.queries[1], 'guest_id'), 'guest')
+    assertEquals(db.queries.length, 1)
   } finally {
     if (old === undefined) Deno.env.delete('RESEND_WEBHOOK_SECRET')
     else Deno.env.set('RESEND_WEBHOOK_SECRET', old)

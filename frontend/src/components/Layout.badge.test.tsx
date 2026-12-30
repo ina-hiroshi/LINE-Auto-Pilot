@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import Layout from './Layout'
 
 vi.mock('../features/messaging/hooks/useManualReplyCount', () => ({ useManualReplyCount: () => 0 }))
-vi.mock('../features/web-inbox/useWebInboxCount', () => ({ useWebInboxCount: () => ({ enabled: true, count: 3 }) }))
+vi.mock('../features/web-questions/useWebQuestionCount', () => ({ useWebQuestionCount: () => ({ enabled: true, count: 3 }) }))
 vi.mock('../lib/supabase', () => {
   const chain: Record<string, unknown> = {}
   for (const name of ['select', 'eq', 'order', 'limit', 'in']) chain[name] = () => chain
@@ -26,7 +26,7 @@ vi.mock('../lib/supabase', () => {
   }
 })
 
-it('Web相談の要対応の件数を、パソコンとスマホの両方のメニューに出す', async () => {
+it('答えられなかった質問の件数を、パソコンとスマホの両方のメニューに出す', async () => {
   render(<MemoryRouter initialEntries={['/customers']}><Layout /></MemoryRouter>)
   expect(await screen.findAllByLabelText('要対応 3件')).toHaveLength(2)
 })

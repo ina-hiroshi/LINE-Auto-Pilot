@@ -193,5 +193,5 @@ Deno.test('宛先を直すと新しい鍵を返し、新しい宛先に知らせ
     const next = await issueToken(guestId, 2)
     assertEquals(await result.json(), { token: next, email: 'new@example.com', email_sent: true })
     assertEquals(mails[0].to, ['new@example.com'])
-    assertEquals(mails[0].text.includes('/book#t=' + next) && mails[0].text.includes('/chat#t=' + next), true)
+    assertEquals(mails[0].text.includes('/book#t=' + next) && !mails[0].text.includes('/chat'), true)
   }))

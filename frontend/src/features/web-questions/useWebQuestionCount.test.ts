@@ -8,7 +8,7 @@ vi.mock('../../lib/supabase', () => ({
     return mock.supabase
   },
 }))
-import { useWebInboxCount } from './useWebInboxCount'
+import { useWebQuestionCount } from './useWebQuestionCount'
 
 let enabled = true
 let counts: number[] = []
@@ -18,11 +18,11 @@ function setup(storeId: string | null) {
     handler: (op) =>
       op.table === 'stores'
         ? { data: { web_enabled: enabled }, error: null }
-        : op.table === 'web_chat_threads'
+        : op.table === 'web_questions'
         ? { data: null, error: null, count: counts[Math.min(call++, counts.length - 1)] }
         : undefined,
   })
-  return renderHook(() => useWebInboxCount(storeId))
+  return renderHook(() => useWebQuestionCount(storeId))
 }
 beforeEach(() => {
   enabled = true
@@ -30,15 +30,14 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
-describe('Web相談の要対応の件数', () => {
-  it('自分の店の要対応だけを数え、新着があれば数え直す', async () => {
+describe('答えられなかった質問の件数', () => {
+  it('自分の店の質問だけを数え、新着があれば数え直す', async () => {
     const { result } = setup('store-1')
     await waitFor(() => expect(result.current).toEqual({ enabled: true, count: 2 }))
-    const op = mock.findOps('web_chat_threads')[0]
+    const op = mock.findOps('web_questions')[0]
     expect(mock.filterValue(op, 'store_id')).toBe('store-1')
-    expect(mock.filterValue(op, 'needs_reply')).toBe(true)
     await act(async () => {
-      mock.emitRealtime('web_chat_threads', { eventType: 'UPDATE' })
+      mock.emitRealtime('web_questions', { eventType: 'UPDATE' })
     })
     await waitFor(() => expect(result.current.count).toBe(3))
   })

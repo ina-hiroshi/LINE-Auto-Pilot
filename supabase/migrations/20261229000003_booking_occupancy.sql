@@ -61,6 +61,15 @@ BEGIN
     END IF;
   END IF;
 
+  IF p_staff_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM staff_members
+    WHERE id = p_staff_id
+      AND store_id = p_store_id
+  ) THEN
+    RAISE EXCEPTION '選んだ担当者は予約できません';
+  END IF;
+
   v_busy := ARRAY(
     SELECT staff_id FROM reservations
     WHERE store_id = p_store_id
@@ -79,7 +88,7 @@ BEGIN
 
   IF NOT v_staff_mode THEN
     v_capacity_limit := COALESCE(v_store_settings.capacity_per_slot, 10);
-    IF cardinality(v_busy) >= v_capacity_limit THEN
+    IF cardinality(v_busy) >= v_capacity_limit OR EXISTS (SELECT FROM unnest(v_busy) AS b(id) WHERE b.id = p_staff_id) THEN
       RAISE EXCEPTION 'この時間帯の予約枠が埋まっています';
     END IF;
   ELSE

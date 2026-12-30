@@ -1,16 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { ping } from '../web-chat/realtime.ts'
 import { verifyWebhook } from './verify.ts'
 
 async function markBounced(db: SupabaseClient, mailId: string) {
-  const guest = await db.from('web_booking_guests').update({ mail_state: 'bounced' }).eq('mail_id', mailId).select('id')
-    .maybeSingle()
-  if (guest.error) throw new Error('Mail state update failed')
-  if (!guest.data) return
-  const thread = await db.from('web_chat_threads').update({ needs_reply: true }).eq('guest_id', guest.data.id).select('id')
-    .maybeSingle()
-  if (thread.error) throw new Error('Thread update failed')
-  if (thread.data) await ping(thread.data.id)
+  const { error } = await db.from('web_booking_guests').update({ mail_state: 'bounced' }).eq('mail_id', mailId)
+  if (error) throw new Error('Mail state update failed')
 }
 
 export function createHandler(db: SupabaseClient) {

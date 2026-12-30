@@ -96,6 +96,10 @@ export type SlotRule = {
 export function isSlotOpen(start: Date, end: Date, blocks: Block[], rule: SlotRule): boolean {
   const hits = blocks.filter((block) => isOverlapping(start, end, block.start, block.end))
   if (!rule.staffMode) {
+    const hasSameStaff = !!rule.staffId && hits.some((hit) => hit.staffId === rule.staffId)
+    if (hasSameStaff) {
+      return false
+    }
     return hits.length < rule.capacity
   }
   const free = rule.working.filter((staff) => !hits.some((hit) => hit.staffId === staff.id))
@@ -174,7 +178,10 @@ export async function requireOpenSlot(db: SupabaseClientType, check: SlotCheck) 
   const { data, error } = await db.from('staff_members').select('id,name').eq('store_id', store_id).eq('is_active', true)
   if (error) throw new Error('Staff lookup failed')
   const staff: StaffInfo[] = data ?? []
-  const staffMode = !!staff_id || (staff.length > 0 && settings.booking_enable_staff === true)
+  if (staff_id && !staff.some((s) => s.id === staff_id)) {
+    throw new ClientVisibleError('選んだ担当者は予約できません')
+  }
+  const staffMode = staff.length > 0 && settings.booking_enable_staff === true
   const working = staffMode ? await getWorkingStaffForTimeSlot(db, store_id, check.date, start, end) : []
   if (staffMode && !staff_id && working.length === 0) throw new ClientVisibleError('この時間帯に対応可能なスタッフがいません')
   const blocks = await loadBlocks(db, { ...check, from: start, to: end, staff })

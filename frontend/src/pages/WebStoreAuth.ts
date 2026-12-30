@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-type Operation = 'list' | 'create' | 'update' | 'cancel' | 'slots' | 'fix_email' | 'send' | 'history' | 'ai'
+type Operation = 'list' | 'create' | 'update' | 'cancel' | 'slots' | 'fix_email' | 'ai'
 export type MailState = 'sent' | 'failed' | 'bounced' | null
 
 /** 少し待てば送れるときの断り */
@@ -36,7 +36,7 @@ export async function sendWithWait<T>(send: () => Promise<T>, onWait: () => void
 const storageKey = (storeId: string) => 'web-store:' + storeId
 
 export async function request<T>(storeId: string, action: Operation, fields: Record<string, unknown> = {}): Promise<T> {
-  const service = ['send', 'history', 'ai'].includes(action) ? 'web-chat' : 'web-booking'
+  const service = action === 'ai' ? 'web-chat' : 'web-booking'
   const { data, error, response } = await supabase.functions.invoke<T>(service, {
     body: { ...fields, store_id: storeId, action },
   })
@@ -79,6 +79,8 @@ export function readToken(storeId: string, hash: string): string {
 export function useGuest(storeId: string) {
   const [token, setToken] = useState(() => readToken(storeId, window.__guestLink ?? window.location.hash))
   useEffect(() => {
+    // 退出したあとに開き直しても戻らないよう、リンクの鍵は一度だけ使う。
+    delete window.__guestLink
     // 画面の共有や履歴から鍵が漏れないよう、読んだあとは URL から消す。
     if (window.location.hash.startsWith('#t=')) {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)

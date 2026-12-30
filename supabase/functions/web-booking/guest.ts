@@ -85,7 +85,7 @@ export function guestName(value: unknown): string | null {
   return trimmed
 }
 
-export function storeLink(storeId: string, page: 'book' | 'chat', token: string) {
+export function storeLink(storeId: string, page: 'book', token: string) {
   return 'https://itoguchi-app.jp/s/' + storeId + '/' + page + '#t=' + token
 }
 

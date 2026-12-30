@@ -104,6 +104,21 @@ for (const [name, who] of [['Web', web], ['LINE', line]] as const) {
       assertEquals([error.statusCode, rpc.length], [503, 0])
     }))
 }
+Deno.test('担当の指定: 店にいない担当者を指定した予約と仮押さえは受けない', () =>
+  world({}, async (db, rpc) => {
+    const staff_id = '99999999-9999-4999-8999-999999999999'
+    await assertRejects(
+      () => handleCreateReservation(db.client, { ...line, time: '13:00', staff_id }, {}),
+      Error,
+      '選んだ担当者は予約できません',
+    )
+    await assertRejects(
+      () => handleHoldSlot(db.client, { store_id: STORE, verifiedUserId: 'U1', date, time: '13:00', staff_id }, {}),
+      Error,
+      '選んだ担当者は予約できません',
+    )
+    assertEquals([rpc.length, db.find('temporary_holds', 'insert').length], [0, 0])
+  }))
 Deno.test('LINEの仮押さえ: ホットペッパーの予定と重なる時間は取れない', () =>
   world({ events: [hotpepper] }, async (db) => {
     const hold = (time: string) => handleHoldSlot(db.client, { store_id: STORE, verifiedUserId: 'U1', date, time }, {})

@@ -21,7 +21,7 @@ describe('WebStore', () => {
     open('')
     const link = await screen.findByRole('link', { name: 'カット' })
     expect(link).toHaveAttribute('href', '/s/' + id + '/book?menu=cut')
-    fireEvent.click(screen.getByText('チャットで相談'))
+    fireEvent.click(screen.getByText('チャットで質問'))
     expect(await screen.findByRole('button', { name: '明日の空きを見る' })).toBeInTheDocument()
   })
 

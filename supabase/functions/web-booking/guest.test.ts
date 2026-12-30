@@ -95,5 +95,5 @@ Deno.test('メールの送信結果をお客様ごとに残す', async () => {
 })
 
 Deno.test('鍵はサーバーに送られない # の後ろに付ける', () => {
-  assertEquals(storeLink(store, 'chat', 'k.v'), 'https://itoguchi-app.jp/s/' + store + '/chat#t=k.v')
+  assertEquals(storeLink(store, 'book', 'k.v'), 'https://itoguchi-app.jp/s/' + store + '/book#t=k.v')
 })

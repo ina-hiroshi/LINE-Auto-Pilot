@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import html from '../../index.html?raw'
 import { request, RetryLater, sendWithWait, useGuest } from './WebStoreAuth'
@@ -67,9 +67,15 @@ describe('解析ツールに鍵を渡さない', () => {
     expect(run('/privacy', '#t=abc')).toEqual([undefined, '#t=abc'])
     expect(run('/s/store/book', '#menu')).toEqual([undefined, '#menu'])
   })
-  it('外した鍵で画面を開ける', () => {
-    window.__guestLink = '#t=' + '1'.repeat(8) + '-1111-4111-8111-111111111111.' + 'a'.repeat(64)
-    const { result } = renderHook(() => useGuest('link-store'))
-    expect(result.current.token).toBe(window.__guestLink!.slice(3))
+  it('外した鍵は一度だけ使い、退出したあとに開き直しても戻らない', () => {
+    const key = '1'.repeat(8) + '-1111-4111-8111-111111111111.' + 'a'.repeat(64)
+    window.__guestLink = '#t=' + key
+    const first = renderHook(() => useGuest('link-store'))
+    expect(first.result.current.token).toBe(key)
+    expect(window.__guestLink).toBeUndefined()
+    act(() => first.result.current.signOut())
+    first.unmount()
+    expect(renderHook(() => useGuest('link-store')).result.current.token).toBe('')
+    expect(renderHook(() => useGuest('other-store')).result.current.token).toBe('')
   })
 })

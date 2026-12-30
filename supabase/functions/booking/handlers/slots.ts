@@ -243,7 +243,7 @@ export async function handleGetAvailableSlots(
   }
 
   const slots: { time: string; available: boolean }[] = []
-  const staffMode = !!staff_id || (staffInfoList.length > 0 && storeSettings.booking_enable_staff === true)
+  const staffMode = staffInfoList.length > 0 && storeSettings.booking_enable_staff === true
 
   for (const hourRange of effectiveHours) {
     const rangeStart = toJstDate(date, hourRange.start)

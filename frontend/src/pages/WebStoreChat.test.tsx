@@ -1,43 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({ invoke: vi.fn() }))
+vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: mocks.invoke } } }))
 import WebStoreChat from './WebStoreChat'
+import { todayHours } from '../lib/todayHours'
 import type { PageProps } from './WebStore'
 
-const mocks = vi.hoisted(() => {
-  const handlers: Record<string, () => void> = {}
-  const channel = (topic: string) => {
-    const self = {
-      on: (_: string, __: unknown, cb: () => void) => {
-        handlers[topic] = cb
-        return self
-      },
-      subscribe: () => self,
-    }
-    return self
-  }
-  return { invoke: vi.fn(), handlers, channel, removeChannel: vi.fn() }
-})
-vi.mock(
-  '../lib/supabase',
-  () => ({ supabase: { functions: { invoke: mocks.invoke }, channel: mocks.channel, removeChannel: mocks.removeChannel } }),
+const all = Object.fromEntries(
+  ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((day) => [day, [{ start: '10:00', end: '19:00' }]]),
 )
-
 const props = {
-  store: { id: 's', name: '店舗', max_booking_days: 60 },
+  store: { id: 's', name: '店', max_booking_days: 30, business_hours: all },
   menus: [],
   staff: [],
   base: '/s/s',
 } as unknown as PageProps
-const talk = (texts: [string, string][], over = {}) => ({
-  messages: texts.map(([role, text]) => ({ role, text, created_at: '2026-12-29T01:00:00Z' })),
-  thread_id: 'th',
-  email: 'a@example.com',
-  mail_state: 'sent',
-  ...over,
-})
-let reply: (action: string, body: Record<string, unknown>) => unknown
-const calls = (action: string) => mocks.invoke.mock.calls.map((call) => call[1].body).filter((body) => body.action === action)
+let replies: unknown[] = []
 const open = () =>
   render(
     <MemoryRouter>
@@ -48,152 +28,81 @@ const type = (value: string) => {
   fireEvent.change(screen.getByLabelText('メッセージ'), { target: { value } })
   fireEvent.click(screen.getByRole('button', { name: '送信' }))
 }
-
+const unanswered = (contact: unknown) => ({ reply: 'この質問には自動で答えられませんでした。', unanswered: true, contact })
 beforeEach(() => {
-  localStorage.clear()
   mocks.invoke.mockReset()
-  mocks.invoke.mockImplementation(async (_: string, { body }) => {
-    const data = reply(body.action, body)
+  mocks.invoke.mockImplementation(async () => {
+    const data = replies.shift()
     return data instanceof Response ? { data: null, error: { context: data }, response: data } : { data, error: null }
   })
-  reply = (action) =>
-    action === 'ai'
-      ? { reply: 'この質問には自動で答えられませんでした。', sig: 'sig2', unanswered: true }
-      : talk([['customer', '駐車場は？']], { token: 'key', email_sent: true })
+})
+
+describe('営業時間', () => {
+  it('曜日ごとの時間、休み、未設定を分ける', () => {
+    const hours = { wed: [{ start: '10:00', end: '13:00' }, { start: '15:00', end: '19:00' }], thu: [] }
+    expect(todayHours(hours, '2026-12-30')).toBe('本日の営業時間 10:00〜13:00、15:00〜19:00')
+    expect(todayHours(hours, '2026-12-31')).toBe('本日はお休みです')
+    expect(todayHours(hours, '2027-01-01')).toBe('本日はお休みです')
+    expect(todayHours(null, '2026-12-30')).toBe('')
+  })
 })
 
 describe('お客様のチャット', () => {
-  it('最初から、連絡先なしでAIに質問できる', async () => {
-    reply = () => ({ reply: '10時に開店します。', sig: 'x', unanswered: false })
+  it('連絡先なしで質問でき、答えが出れば案内は出さない', async () => {
+    replies = [{ reply: '10時に開店します。', unanswered: false }]
     open()
-    type('何時から？')
+    type(' 何時から？ ')
     expect(await screen.findByText('10時に開店します。')).toBeInTheDocument()
+    expect(screen.getByText('何時から？')).toBeInTheDocument()
+    expect(mocks.invoke.mock.calls[0]).toEqual(['web-chat', { body: { message: '何時から？', store_id: 's', action: 'ai' } }])
+    expect(screen.getByLabelText('メッセージ')).toHaveValue('')
     expect(screen.queryByLabelText('メールアドレス')).toBeNull()
-    expect(screen.queryByText('お店の担当者に質問しますか？')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'LINEで質問する' })).toBeNull()
   })
-
-  it('答えられないときだけ担当者への質問を尋ね、同意とアドレスだけで打ち直しなしに送る', async () => {
-    const replies = [{ reply: '10時です。', sig: 'sig1', unanswered: false }, {
-      reply: 'この質問には自動で答えられませんでした。',
-      sig: 'sig2',
-      unanswered: true,
-    }]
-    const original = reply
-    reply = (action, body) => action === 'ai' ? replies.shift() : original(action, body)
+  it('LINEを使う店では、LINEで質問するボタンを出す', async () => {
+    replies = [unanswered({ line_url: 'https://line.me/R/oaMessage/x/?q', phone: null })]
     open()
-    type('何時から？')
-    await screen.findByText('10時です。')
     type('駐車場は？')
-    expect(await screen.findByText('お店の担当者に質問しますか？')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '担当者に質問する' }))
-    expect(screen.getByLabelText('質問')).toHaveValue('駐車場は？')
-    const submit = screen.getByRole('button', { name: 'お店に送る' })
-    expect(submit).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'a@example.com' } })
-    expect(submit).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox'))
-    fireEvent.click(submit)
-    expect(await screen.findByText(/受付完了/)).toBeInTheDocument()
-    expect(calls('send')[0]).toMatchObject({
-      message: '駐車場は？',
-      email: 'a@example.com',
-      consent: true,
-      history: [{ q: '何時から？', a: '10時です。', sig: 'sig1' }],
-    })
-    expect(localStorage.getItem('web-store:s')).toBe('key')
-    expect(screen.getByText('a@example.com')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'LINEで質問する' })).toHaveAttribute(
+      'href',
+      'https://line.me/R/oaMessage/x/?q',
+    )
+    expect(screen.queryByRole('link', { name: /電話/ })).toBeNull()
   })
-
+  it('LINEを使わない店では、電話と営業時間を出す', async () => {
+    replies = [unanswered({ line_url: null, phone: '03-0000 0000' })]
+    open()
+    type('駐車場は？')
+    expect(await screen.findByRole('link', { name: '電話で聞く（03-0000 0000）' })).toHaveAttribute('href', 'tel:03-00000000')
+    expect(screen.getByText('本日の営業時間 10:00〜19:00')).toBeInTheDocument()
+  })
+  it('案内できる連絡先がなければ、ボタンを出さない', async () => {
+    replies = [unanswered({ line_url: null, phone: null })]
+    open()
+    type('駐車場は？')
+    await screen.findByText('この質問には自動で答えられませんでした。')
+    expect(screen.queryByText('本日の営業時間 10:00〜19:00')).toBeNull()
+    expect(screen.queryByRole('link', { name: /LINE|電話/ })).toBeNull()
+  })
   it('続けて質問して断られたら、待っていることを伝えて自動で送り直す', async () => {
-    let count = 0
-    reply = () =>
-      ++count === 1
-        ? new Response(JSON.stringify({ error: 'x', retry_after: 1 }), { status: 429 })
-        : { reply: 'はい、使えます。', sig: 'x', unanswered: false }
+    replies = [new Response(JSON.stringify({ error: 'x', retry_after: 1 }), { status: 429 }), {
+      reply: 'はい、使えます。',
+      unanswered: false,
+    }]
     open()
     type('カードは使えますか')
     expect(await screen.findByText('順番に回答しています。このままお待ちください。')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).toBeNull()
     expect(await screen.findByText('はい、使えます。', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(calls('ai')).toHaveLength(2)
-    expect(screen.queryByText('順番に回答しています。このままお待ちください。')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
   })
-
-  it('やめるを選ぶと、お店には何も送らない', async () => {
+  it('失敗したら知らせて、書いた質問を残し、次の送信で消す', async () => {
+    replies = [new Response(null, { status: 503 }), { reply: 'はい。', unanswered: false }]
     open()
     type('駐車場は？')
-    fireEvent.click(await screen.findByRole('button', { name: 'やめる' }))
-    expect(screen.queryByText('お店の担当者に質問しますか？')).toBeNull()
-    expect(calls('send')).toHaveLength(0)
-  })
-
-  it('送信に失敗したら、質問を残して受付完了と表示しない', async () => {
-    reply = (action) =>
-      action === 'ai'
-        ? { reply: 'この質問には自動で答えられませんでした。', sig: 's', unanswered: true }
-        : new Response(null, { status: 503 })
-    open()
-    type('駐車場は？')
-    fireEvent.click(await screen.findByRole('button', { name: '担当者に質問する' }))
-    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'a@example.com' } })
-    fireEvent.click(screen.getByRole('checkbox'))
-    fireEvent.click(screen.getByRole('button', { name: 'お店に送る' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('処理できませんでした')
-    expect(screen.getByLabelText('質問')).toHaveValue('駐車場は？')
-    expect(screen.queryByText(/受付完了/)).toBeNull()
-  })
-
-  it('開き直すと会話の続きから始まり、返信が自動で出る', async () => {
-    localStorage.setItem('web-store:s', 'key')
-    let current = talk([['customer', '駐車場は？']])
-    reply = () => current
-    open()
-    expect(await screen.findByText('駐車場は？')).toBeInTheDocument()
-    await waitFor(() => expect(mocks.handlers['web-chat-th']).toBeDefined())
-    current = talk([['customer', '駐車場は？'], ['staff', '2台あります。']])
-    await act(async () => mocks.handlers['web-chat-th']())
-    expect(await screen.findByText('2台あります。')).toBeInTheDocument()
-    type('ありがとう')
-    await waitFor(() => expect(calls('send')[0]).toMatchObject({ message: 'ありがとう', token: 'key' }))
-  })
-
-  it('予約だけした方が質問するときも、送る前に返信先を見せる', async () => {
-    localStorage.setItem('web-store:s', 'key')
-    reply = (action) =>
-      action === 'ai'
-        ? { reply: 'この質問には自動で答えられませんでした。', sig: 's', unanswered: true }
-        : talk([], { thread_id: null })
-    open()
-    type('駐車場は？')
-    fireEvent.click(await screen.findByRole('button', { name: '担当者に質問する' }))
-    expect(screen.queryByLabelText('メールアドレス')).toBeNull()
-    expect(screen.getByText('a@example.com')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'お店に送る' })).toBeEnabled()
-  })
-
-  it('会話を消すと、入力した内容も連絡先も画面に残さない', async () => {
-    localStorage.setItem('web-store:s', 'key')
-    reply = () => talk([['customer', '駐車場は？']])
-    open()
-    await screen.findByText('駐車場は？')
-    fireEvent.change(screen.getByLabelText('メッセージ'), { target: { value: '書きかけ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'この端末から会話を消す' }))
-    expect(localStorage.getItem('web-store:s')).toBeNull()
-    expect(screen.queryByText('駐車場は？')).toBeNull()
-    expect(screen.queryByText('a@example.com')).toBeNull()
-    expect(screen.getByLabelText('メッセージ')).toHaveValue('')
-  })
-
-  it('鍵が無効になったら知らせて、書きかけの質問は残す', async () => {
-    localStorage.setItem('web-store:s', 'key')
-    let expired = false
-    reply = () => expired ? new Response(null, { status: 401 }) : talk([['customer', '駐車場は？']])
-    open()
-    await screen.findByText('駐車場は？')
-    expired = true
-    type('続きの質問')
-    expect(await screen.findByRole('alert')).toHaveTextContent('このリンクは使えなくなりました')
-    expect(screen.getByLabelText('メッセージ')).toHaveValue('続きの質問')
-    expect(screen.queryByText('a@example.com')).toBeNull()
+    expect(screen.getByLabelText('メッセージ')).toHaveValue('駐車場は？')
+    fireEvent.click(screen.getByRole('button', { name: '送信' }))
+    await screen.findByText('はい。')
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })

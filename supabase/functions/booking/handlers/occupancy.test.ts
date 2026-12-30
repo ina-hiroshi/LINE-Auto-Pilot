@@ -40,6 +40,13 @@ Deno.test('店全体で数える店: 外部の予定も同時受付数に数え�
   assertEquals(open([block(null, true), block(null)], store(2)), false)
   assertEquals(open([block('a')], store(1)), false)
 })
+Deno.test('店全体で数える店: 担当を付けても定員を超えず、同じ担当も重ねない', () => {
+  const named = (capacity: number) => ({ ...store(capacity), staffId: 'a' })
+  assertEquals(open([block(null)], named(1)), false)
+  assertEquals(open([block('a')], named(2)), false)
+  assertEquals(open([block('b')], named(2)), true)
+  assertEquals(open([block(null)], { ...store(2), staffId: null }), true)
+})
 Deno.test('重ならない時間のものは数えない（終わりと始まりが同じ時刻は重ならない）', () => {
   assertEquals(open([block(null, true, '09:00', '10:00'), block(null, true, '11:00', '12:00')], store(1)), true)
   assertEquals(open([block(null, true, '10:30', '10:45')], store(1)), false)

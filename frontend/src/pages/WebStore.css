@@ -188,9 +188,6 @@
   background: var(--bk-accent);
   color: var(--bk-on-accent);
 }
-.web-store .message.staff {
-  --bk-accent: var(--bk-accent-soft);
-}
 .web-store .composer {
   display: flex;
   gap: 8px;
@@ -255,7 +252,6 @@
 .web-store { --bk-border: color-mix(in srgb, var(--bk-text) 14%, transparent); }
 .web-store a.primary { background:var(--bk-accent);color:var(--bk-on-accent); }
 .web-store .schedule td button:disabled { background: transparent; color: var(--bk-muted); }
-.web-store .message.staff { background: var(--bk-accent-soft); }
 .web-store .home > a {display:inline-flex;margin:4px 8px 4px 0}
 .web-store .home li {border-color:var(--bk-border);padding-block:8px}
 .web-store .booking-options, .web-store .summary, .web-store form:not(.composer), .web-store .conversation, .web-store main > section {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
@@ -274,8 +270,7 @@
 .web-store .home .menu-link {padding:0;background:transparent;color:var(--bk-accent-text);}
 .web-store .brand {max-width:100%;}
 .web-store nav {gap:8px;flex-wrap:wrap;justify-content:center;}
-.web-store .message.staff {color:var(--bk-text);}
-.web-store .contact, .web-store .mail-address, .web-store .ask, .web-store .offer {
+.web-store .contact, .web-store .mail-address {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
@@ -344,3 +339,5 @@
 .web-store details > .message {
   margin-top: 8px;
 }
+.web-store .offer {display:grid;gap:8px;justify-items:start}
+.web-store .offer p, .web-store .note {margin:0;font-size:.875rem;color:var(--bk-muted)}

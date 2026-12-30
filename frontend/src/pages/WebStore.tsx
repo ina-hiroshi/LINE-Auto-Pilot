@@ -66,7 +66,7 @@ function Home({ store, menus, base }: PageProps) {
           予約する
         </Link>
         <Link to={base + '/chat'} className="ml-4">
-          チャットで相談
+          チャットで質問
         </Link>
         {store.booking_enable_menu && menus.length > 0 && (
           <div className="mt-6">

@@ -7,7 +7,7 @@ import Logo from './Logo'
 import UnsavedChangesProvider from './UnsavedChangesProvider'
 import { useUserFeatures } from '../hooks/useUserFeatures'
 import { useManualReplyCount } from '../features/messaging/hooks/useManualReplyCount'
-import { useWebInboxCount } from '../features/web-inbox/useWebInboxCount'
+import { useWebQuestionCount } from '../features/web-questions/useWebQuestionCount'
 
 type ProfileSummary = {
 	full_name: string | null
@@ -57,14 +57,14 @@ export default function Layout({ onExit }: { onExit?: () => void }) {
 
   // ダッシュボードの項目に出す「要対応」の件数
   const manualReplyCount = useManualReplyCount(store?.id ?? null)
-  const webInbox = useWebInboxCount(store?.id ?? null)
-  const badges: Record<string, number> = { '/': manualReplyCount, '/web-inbox': webInbox.count }
+  const webQuestions = useWebQuestionCount(store?.id ?? null)
+  const badges: Record<string, number> = { '/': manualReplyCount, '/web-questions': webQuestions.count }
   
   // 基本ナビゲーション項目
   const baseNavItems = [
     { path: '/', label: 'ダッシュボード', icon: <LayoutDashboard size={20} /> },
     { path: '/reservations', label: '予約売上管理', icon: <Calendar size={20} /> },
-    ...(webInbox.enabled ? [{ path: '/web-inbox', label: 'Web相談', icon: <Inbox size={20} /> }] : []),
+    ...(webQuestions.enabled ? [{ path: '/web-questions', label: 'AIへの質問', icon: <Inbox size={20} /> }] : []),
     { path: '/customers', label: '顧客一覧', icon: <Users size={20} /> },
     { path: '/message-campaigns', label: 'メッセージ配信', icon: <Send size={20} /> },
     { path: '/auto-responses', label: '自動応答', icon: <MessageSquare size={20} /> },
