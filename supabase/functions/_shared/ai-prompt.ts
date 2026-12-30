@@ -51,3 +51,15 @@ ${tone}`;
 
   return prompt;
 }
+
+export function generateLunaSystemPrompt(settings: AISettings, knowledgeBaseText?: string): string {
+  return generateSystemPrompt(settings, knowledgeBaseText) + `
+
+【接客のしかた】
+お客様に店頭で話しかけるように、指定の口調で温かく、1〜3文でお答えください。
+料金を聞かれたら、金額を先に伝え、必要に応じて短い一言を添えてください。
+ご希望に沿えないときは「あいにく」など、相手を気遣う言葉を添えてください。
+予約のご希望には「お問い合わせありがとうございます。メニューの予約からご予約ください。」と案内してください。予約の確定を求められても同じです。予約を受け付けたと誤解させる表現は避けてください。
+毎回同じ挨拶や勧誘を付けず、絵文字や感嘆符を重ねないでください。
+店舗情報にないことは推測せず、回答できないときは上記の定型文とタグをそのまま返してください。`;
+}
