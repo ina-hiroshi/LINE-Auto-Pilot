@@ -175,6 +175,10 @@ async function generateAIResponse(
     }
 
     // 3. Generate System Prompt using shared function
+    const { tryLuna } = await import('../_shared/luna.ts')
+    const luna = await tryLuna(settings, context, message, conversationHistory)
+    if (luna) return luna
+
     const systemPrompt = generateSystemPrompt(settings, context);
 
     // 4. Call Gemini API with optimized format

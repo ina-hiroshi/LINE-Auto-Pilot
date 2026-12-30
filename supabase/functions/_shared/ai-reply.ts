@@ -16,9 +16,12 @@ export async function generateAIResponse(apiKey: string, message: string, settin
       // Combine texts, limiting total length to avoid token limits (rough estimation)
       context = docs.map((d: { extracted_text?: string }) => d.extracted_text || "").join("\n\n").substring(0, KNOWLEDGE_BASE_MAX_CHARS);
     }
-
     // 2. Generate System Prompt using shared function
     const systemPrompt = generateSystemPrompt(settings, context);
+
+    const { tryLuna } = await import('./luna.ts')
+    const luna = await tryLuna(settings, context, message)
+    if (luna) return luna.replaceAll('[MANUAL_REPLY_NEEDED]', '').trim()
 
     // 3. Call Gemini API with optimized format
     const url = getGeminiUrl(apiKey);
