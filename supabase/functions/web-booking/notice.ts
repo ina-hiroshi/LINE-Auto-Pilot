@@ -3,28 +3,41 @@ import { issueToken, mailGuest, storeLink } from './guest.ts'
 
 const PREFIX = 'MANUAL_WEB_'
 export type NoticeKind = 'updated' | 'cancelled'
+/** email は、送れなかったときに店が直接連絡するための宛先 */
+export type GuestNotice = { guest_notified: boolean; guest_email?: string }
 export const isWebGuestId = (id: unknown): id is string => typeof id === 'string' && id.startsWith(PREFIX)
 
-/** 店がWeb予約を変更・取り消したことを、お客様にメールで知らせる。対象外なら null、送れなければ false。予約の処理は止めない。 */
+/** 店がWeb予約を変更・取り消したことを、お客様にメールで知らせる。対象外なら null。予約の処理は止めない。 */
 export async function notifyWebGuest(
   db: SupabaseClientType,
   notice: { store_id: string; line_user_id: unknown; kind: NoticeKind; start: string | Date },
-): Promise<boolean | null> {
+): Promise<GuestNotice | null> {
   if (!isWebGuestId(notice.line_user_id) || new Date(notice.start).getTime() <= Date.now()) return null
+  let email: string | undefined
   try {
     const { data: guest } = await db.from('web_booking_guests').select('id,email,name,key_version')
       .eq('id', notice.line_user_id.slice(PREFIX.length)).eq('store_id', notice.store_id).maybeSingle()
     const { data: store } = await db.from('stores').select('name,web_enabled,web_phone_enabled,phone_number')
       .eq('id', notice.store_id).maybeSingle()
-    if (!guest || !store) return false
+    if (!guest || !store) return { guest_notified: false }
+    email = guest.email
+    // 変更を繰り返しても、同じ人や全店共有の送信枠を使い切らないようにする。
+    const { data: allowed } = await db.rpc('web_guest_allow', {
+      p_store: notice.store_id,
+      p_email: guest.email,
+      p_ip: 'notice:' + guest.id,
+      p_notice: true,
+    })
+    if (allowed !== true) return { guest_notified: false, guest_email: email }
     const token = await issueToken(guest.id, guest.key_version)
     const { subject, text } = noticeText(notice.kind, notice.start, store, storeLink(notice.store_id, 'book', token))
-    return await mailGuest(db, {
+    const sent = await mailGuest(db, {
       id: guest.id, email: guest.email, name: guest.name, version: guest.key_version, mailState: null, userId: notice.line_user_id, token,
     }, subject, text)
+    return sent ? { guest_notified: true } : { guest_notified: false, guest_email: email }
   } catch (error) {
     console.error('Web guest notice failed:', error instanceof Error ? error.message : 'unknown')
-    return false
+    return { guest_notified: false, guest_email: email }
   }
 }
 

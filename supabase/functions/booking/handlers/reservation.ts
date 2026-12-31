@@ -562,7 +562,7 @@ export async function handleCancelReservation(
   })
 
   // 店が受付中の予約を取り消したときだけ知らせる。お客様自身の取り消しは画面で伝える。
-  const guest_notified = isManualRegistration && reservation.status === 'confirmed'
+  const notice = isManualRegistration && reservation.status === 'confirmed'
     ? await notifyWebGuest(supabaseClient, {
       store_id: reservation.store_id,
       line_user_id: reservation.line_user_id,
@@ -571,7 +571,7 @@ export async function handleCancelReservation(
     })
     : null
 
-  return new Response(JSON.stringify({ success: true, link_message, guest_notified }), {
+  return new Response(JSON.stringify({ success: true, link_message, guest_notified: null, ...notice }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }
@@ -763,11 +763,11 @@ export async function handleUpdateReservation(
     isManualRegistration,
   })
 
-  const guest_notified = storeEditsWebGuest
+  const notice = storeEditsWebGuest
     ? await notifyWebGuest(supabaseClient, { store_id, line_user_id, kind: 'updated', start: startDateTime })
     : null
 
-  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message, guest_notified }), {
+  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message, guest_notified: null, ...notice }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }

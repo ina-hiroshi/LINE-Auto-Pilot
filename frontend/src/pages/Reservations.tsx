@@ -1067,6 +1067,8 @@ export default function Reservations() {
           isVisible={true}
           message={toast.message}
           type={toast.type}
+          // 宛先を書き取れるよう、閉じるまで残す。
+          duration={toast.message.includes('直接お知らせください') ? 0 : undefined}
           onClose={() => setToast(null)}
         />
       )}

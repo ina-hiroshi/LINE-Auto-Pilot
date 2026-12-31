@@ -38,7 +38,12 @@ export default function Toast({
         ${bgColor}
       `}>
         <Icon size={24} />
-        <span className="font-medium">{message}</span>
+        <span className="min-w-0 break-words font-medium">{message}</span>
+        {duration === 0 && (
+          <button type="button" onClick={onClose} className="min-h-11 shrink-0 cursor-pointer px-2 text-sm font-bold underline">
+            閉じる
+          </button>
+        )}
       </div>
     </div>
   );

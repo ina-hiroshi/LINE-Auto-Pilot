@@ -23,16 +23,17 @@ Deno.test('知らせる文: 店・日時・変更か取り消しかを書き、�
   assertEquals(closed.text.includes('https://'), false)
 })
 
-async function world(row: Record<string, unknown>, run: (ctx: { db: ReturnType<typeof createFakeSupabase>; mails: { to: string[]; subject: string; text: string }[]; mail: { ok: boolean } }) => Promise<void>) {
+async function world(row: Record<string, unknown>, run: (ctx: { db: ReturnType<typeof createFakeSupabase>; mails: { to: string[]; subject: string; text: string }[]; mail: { ok: boolean; allowed: boolean } }) => Promise<void>) {
   const db = createFakeSupabase((q) => {
     if (q.table === 'stores') return { data: shop, error: null }
     if (q.table === 'web_booking_guests') return { data: { id: GUEST, email: 'guest@example.com', name: '山田', key_version: 1 }, error: null }
     if (q.table === 'reservations' && q.method === 'select' && q.cardinality === 'many') return { data: [], error: null }
     if (q.table === 'reservations' && q.method === 'select') return { data: { id: ID, store_id: STORE, google_event_id: null, quoted_amount: 4000, status: 'confirmed', start_time: tomorrow().toISOString(), ...row }, error: null }
   })
-  db.client.rpc = (name: string) => Promise.resolve({ data: name === 'create_reservation_atomic' ? 'new-id' : [], error: null })
   const mails: { to: string[]; subject: string; text: string }[] = []
-  const mail = { ok: true }
+  const mail = { ok: true, allowed: true }
+  db.client.rpc = (name: string) =>
+    Promise.resolve({ data: name === 'create_reservation_atomic' ? 'new-id' : name === 'web_guest_allow' ? mail.allowed : [], error: null })
   const original = globalThis.fetch
   const keys = ['RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'WEB_BOOKING_SECRET']
   const old = keys.map((key) => Deno.env.get(key))
@@ -69,7 +70,12 @@ Deno.test('メールを送れなくても、取り消しは成功にして店に
   await world({ line_user_id: WEB }, async ({ db, mail }) => {
     mail.ok = false
     const body = await cancel(db)
-    assertEquals([body.success, body.guest_notified], [true, false])
+    assertEquals([body.success, body.guest_notified, body.guest_email], [true, false, 'guest@example.com'])
+  })
+  await world({ line_user_id: WEB }, async ({ db, mails, mail }) => {
+    mail.allowed = false
+    const body = await cancel(db)
+    assertEquals([body.success, body.guest_notified, body.guest_email, mails.length], [true, false, 'guest@example.com', 0])
   })
 })
 

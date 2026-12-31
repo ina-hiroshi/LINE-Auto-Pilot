@@ -24,7 +24,8 @@ revoke all on public.web_booking_guests, public.web_booking_limits from public, 
 grant select, insert, update, delete on public.web_booking_guests to service_role;
 
 -- 狭い単位から順に数え、断った要求で店舗と全体の枠を使わない。
-create function public.web_guest_allow(p_store uuid, p_email text, p_ip text)
+-- 店からの連絡（p_notice）は、ページを非公開にしたあとも送れる。
+create function public.web_guest_allow(p_store uuid, p_email text, p_ip text, p_notice boolean default false)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
   bucket text;
@@ -32,7 +33,7 @@ declare
   window_size interval;
   max_requests integer;
 begin
-  if not exists (select from public.stores where id = p_store and web_enabled) then
+  if not exists (select from public.stores where id = p_store and (web_enabled or p_notice)) then
     return false;
   end if;
   foreach bucket in array array['ip:' || p_ip, 'email:' || p_email, 'store:' || p_store, 'global'] loop
@@ -93,10 +94,10 @@ begin
 end;
 $$;
 
-revoke all on function public.web_guest_allow(uuid,text,text) from public, anon, authenticated;
+revoke all on function public.web_guest_allow(uuid,text,text,boolean) from public, anon, authenticated;
 revoke all on function public.web_guest_create(uuid,text,text,text) from public, anon, authenticated;
 revoke all on function public.web_guest_email(uuid,uuid,text,text) from public, anon, authenticated;
-grant execute on function public.web_guest_allow(uuid,text,text) to service_role;
+grant execute on function public.web_guest_allow(uuid,text,text,boolean) to service_role;
 grant execute on function public.web_guest_create(uuid,text,text,text) to service_role;
 grant execute on function public.web_guest_email(uuid,uuid,text,text) to service_role;
 
