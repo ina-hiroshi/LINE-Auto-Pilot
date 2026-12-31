@@ -9,7 +9,7 @@ import WebStoreBooking from './WebStoreBooking'
 import WebStoreChat from './WebStoreChat'
 import './WebStore.css'
 
-export type StoreData = { store: PublicStoreInfo; menus: StoreMenu[]; staff: StoreStaff[] }
+export type StoreData = { store: PublicStoreInfo; menus: StoreMenu[]; staff: StoreStaff[]; /** WebチャットのAI回答を使えるプランの店だけ、チャットを案内する */ chat?: boolean }
 export type PageProps = StoreData & { base: string }
 export default function WebStore() {
   const { storeId = '' } = useParams()
@@ -49,7 +49,7 @@ function StorePage({ storeId }: { storeId: string }) {
         <nav>
           <Link to={base} aria-current={page === 'home' ? 'page' : undefined}>お店</Link>
           <Link to={base + '/book'} aria-current={page === 'book' ? 'page' : undefined}>予約</Link>
-          <Link to={base + '/chat'} aria-current={page === 'chat' ? 'page' : undefined}>チャット</Link>
+          {info.chat && <Link to={base + '/chat'} aria-current={page === 'chat' ? 'page' : undefined}>チャット</Link>}
         </nav>
       </header>
       <main>{page === 'book' ? <WebStoreBooking {...props} /> : page === 'chat' ? <WebStoreChat {...props} /> : <Home {...props} />}</main>
@@ -57,66 +57,57 @@ function StorePage({ storeId }: { storeId: string }) {
   )
 }
 
-function Home({ store, menus, base }: PageProps) {
+const DAYS = [['sun', '日'], ['mon', '月'], ['tue', '火'], ['wed', '水'], ['thu', '木'], ['fri', '金'], ['sat', '土']] as const
+
+function Home({ store, menus, base, chat }: PageProps) {
   const hours = store.business_hours
+  const today = new Date().getDay()
   return (
-      <div className="home">
-        <h1 className="text-2xl font-bold mb-4">{store.name}</h1>
+    <div className="home">
+      <h1>{store.name}</h1>
+      <div className="home-actions">
         <Link to={base + '/book'} className="primary">
           予約する
         </Link>
-        <Link to={base + '/chat'} className="ml-4">
-          チャットで質問
-        </Link>
-        {store.booking_enable_menu && menus.length > 0 && (
-          <div className="mt-6">
-            <h2 className="text-xl font-semibold mb-2">メニュー</h2>
-            <ul className="list-disc pl-5">
-              {menus.map((menu) => (
-                <li key={menu.id} className="mb-2">
-                  <Link
-                    to={base + '/book?menu=' + menu.id}
-                    className="menu-link"
-                  >
-                    {menu.name}
-                  </Link>
-                  <span className="ml-2">
-                    {menu.duration_minutes != null && `${menu.duration_minutes}分`}
-                  </span>
-                  {menu.price != null && (
-                    <span className="ml-2">
-                      {menu.price.toLocaleString()}円
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {hours && (
-          <div className="mt-6">
-            <h2 className="text-xl font-semibold mb-2">営業時間</h2>
-            <ul className="list-disc pl-5">
-              {['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(
-                (day) => (
-                  <li key={day} className="mb-1">
-                    {['日', '月', '火', '水', '木', '金', '土'][
-                      ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(
-                        day
-                      )
-                    ]}曜日 
-                    {hours[day]?.length
-                      ? hours[day]
-                          .map((h) => h.start + '〜' + h.end)
-                          .join('、')
-                      : '休み'}
-                  </li>
-                )
-              )}
-            </ul>
-          </div>
-        )}
+        {chat && <Link to={base + '/chat'}>チャットで質問</Link>}
       </div>
+      {store.booking_enable_menu && menus.length > 0 && (
+        <section>
+          <h2>メニュー</h2>
+          <ul className="menu-list">
+            {menus.map((menu) => (
+              <li key={menu.id}>
+                <Link to={base + '/book?menu=' + menu.id} className="menu-link">
+                  {menu.name}
+                </Link>
+                {menu.duration_minutes != null && (
+                  <span className="menu-time">{`${menu.duration_minutes}分`}</span>
+                )}
+                {menu.price != null && (
+                  <span className="menu-price">{`${menu.price.toLocaleString()}円`}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {hours && (
+        <section>
+          <h2>営業時間</h2>
+          <dl className="hours">
+            {DAYS.map(([key, label], index) => (
+              <div key={key} className={index === today ? 'today' : undefined}>
+                <dt>{label + '曜日'}</dt>
+                <dd>
+                  {hours[key]?.length
+                    ? hours[key].map((h) => h.start + '〜' + h.end).join('、')
+                    : '休み'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+    </div>
   )
 }
-

@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { requirePaidAiPlan, reserveAiGeneration } from '../_shared/ai-generation-policy.ts'
+import { requirePaidAiPlan } from '../_shared/ai-generation-policy.ts'
+import { aiReplyPaused } from '../_shared/ai-reply-limit.ts'
+import { hasWebFeatures } from '../_shared/plan-utils.ts'
 import { generateAIResponse } from '../_shared/ai-reply.ts'
 import { getClientIp } from '../_shared/client-ip.ts'
 import { checkAiRateLimit, simpleHash } from '../_shared/rate-limiter.ts'
@@ -7,7 +9,7 @@ import { ClientVisibleError } from '../_shared/error-utils.ts'
 import { screenReply } from './screen.ts'
 import { RetryLater, waitSeconds } from './wait.ts'
 
-export type Answer = { reply: string; unanswered: boolean }
+export type Answer = { reply: string; unanswered: boolean; paused?: true }
 const fallback: Answer = { reply: 'この質問には自動で答えられませんでした。', unanswered: true }
 const booking: Answer = { reply: '空き時間の確認や予約の手続きは、予約ページからお願いします。', unanswered: false }
 const bookingTerms = /予約|空き|空いて|空席|日程|日時|確定|受付完了|承りました|取り置き|押さえ|確保|book|reserv|confirm/i
@@ -38,9 +40,8 @@ export async function aiReply(db: SupabaseClient, storeId: string, message: stri
       .select('is_enabled,tone,persona_prompt').eq('store_id', storeId).maybeSingle()
     const key = Deno.env.get('GEMINI_API_KEY')
     if (error || !settings?.is_enabled || !key) return fallback
-    await requirePaidAiPlan(db, storeId)
-    // ECと共通の店舗別Webチャット枠を利用する。
-    await reserveAiGeneration(db, storeId, 'ec-site-chat')
+    await requirePaidAiPlan(db, storeId, hasWebFeatures)
+    if (await aiReplyPaused(db, storeId, 'web')) return { ...fallback, paused: true }
     const reply = await generateAIResponse(
       key,
       message,

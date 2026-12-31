@@ -341,3 +341,29 @@
 }
 .web-store .offer {display:grid;gap:8px;justify-items:start}
 .web-store .offer p, .web-store .note {margin:0;font-size:.875rem;color:var(--bk-muted)}
+/* お客様の店舗ページ：箱を使わず、文字の強弱と余白で見せる */
+.web-store .brand { border:0; padding:0; font-weight:700; justify-content:flex-start; }
+.web-store nav { gap:24px; justify-content:flex-start; }
+.web-store nav a { border:0; border-radius:0; padding:0; color:var(--bk-muted); border-bottom:2px solid transparent; }
+.web-store nav a[aria-current] { color:var(--bk-text); font-weight:700; text-decoration:none; border-bottom-color:var(--bk-accent); }
+.web-store header { padding-block:12px 0; }
+.web-store .home h1 { margin:0 0 20px; }
+.web-store .home h2 { font-size:1.125rem; font-weight:700; margin:0 0 8px; }
+.web-store .home section { margin-top:48px; }
+.web-store .home-actions { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+.web-store .home-actions a { min-height:52px; font-weight:700; }
+.web-store .home-actions a:not(.primary) { background:transparent; }
+.web-store .home .menu-list li { position:relative; display:flex; align-items:baseline; flex-wrap:nowrap; gap:12px; padding-block:14px; }
+.web-store .home .menu-list .menu-link { flex:1; min-width:0; min-height:0; border:0; justify-content:flex-start; color:var(--bk-text); font-weight:600; }
+.web-store .home .menu-link::after { content:""; position:absolute; inset:0; }
+.web-store .menu-time { color:var(--bk-muted); font-size:.875rem; white-space:nowrap; }
+.web-store .menu-price { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.web-store .hours { margin:0; }
+.web-store .hours > div { display:grid; grid-template-columns:5em minmax(0,1fr); padding-block:6px; font-variant-numeric:tabular-nums; }
+.web-store .hours dd { margin:0; }
+.web-store .hours .today { font-weight:700; }
+@media (max-width:768px) { .web-store header { flex-direction:column; align-items:flex-start; gap:8px; } .web-store .brand:is([data-layout="center"],[data-layout="banner"]) { align-items:center; } }
+.web-store:has(.home, .conversation) :is(header, main) { width:min(720px,90%); }
+.web-store header .brand:not(:has(img)) { width:auto; align-items:flex-start; }
+.web-store:has(.home) .brand:not(:has(img:not([hidden]))) { display:none; }
+.web-store:has(.brand img:not([hidden])) .home h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

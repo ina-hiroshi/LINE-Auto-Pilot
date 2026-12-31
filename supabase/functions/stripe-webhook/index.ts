@@ -2,12 +2,16 @@
 import { createClient } from '@supabase/supabase-js'
 import { stripe, Stripe } from '../_shared/stripe-client.ts'
 import {
-  buildStartTrialUpdate,
   connectionDeadline,
   hasStartedTrial,
   isWaitingForConnection,
   WAITING_KEY,
 } from '../_shared/connection-trial.ts'
+import { startTrialIfReady } from '../_shared/plan-change.ts'
+import { planForPrice } from '../_shared/plan-utils.ts'
+import { parseAllowedPriceIds } from '../_shared/stripe-price-guard.ts'
+
+const webPriceIds = parseAllowedPriceIds(Deno.env.get('STRIPE_PRICE_ID_WEB'))
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
@@ -299,35 +303,17 @@ Deno.serve(async (req: Request) => {
             console.log('Fetching subscription details...');
             subscription = await stripe.subscriptions.retrieve(subscriptionId);
             if (isWaitingForConnection(subscription) && subscription.cancel_at == null && subscription.trial_start != null) {
-              // 契約 ID を保存する前に LINE 連携が済むと、連携処理では試用を付け替えられない。
-              // ここで連携状況を確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
-              let hasConnectedStore = false
+              // 契約 ID を保存する前に連携や公開が済むと、その処理では試用を付け替えられない。
+              // ここで確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
+              const deadline = connectionDeadline(subscription.trial_start)
               if (userId) {
-                const { data: stores, error: storesError } = await supabase
-                  .from('stores')
-                  .select('id')
-                  .eq('owner_id', userId)
-                if (storesError) throw storesError
-
-                if (stores?.length) {
-                  const { data: lineAccounts, error: lineAccountsError } = await supabase
-                    .from('line_accounts')
-                    .select('store_id')
-                    .in('store_id', stores.map((store) => store.id))
-                    .not('line_user_id', 'is', null)
-                    .neq('line_user_id', '')
-                    .limit(1)
-                  if (lineAccountsError) throw lineAccountsError
-                  hasConnectedStore = Boolean(lineAccounts?.length)
-                }
+                subscription = await startTrialIfReady(
+                  stripe.subscriptions, supabase, userId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
+                )
               }
-
-              subscription = await stripe.subscriptions.update(
-                subscriptionId,
-                hasConnectedStore
-                  ? buildStartTrialUpdate(Math.floor(Date.now() / 1000))
-                  : { cancel_at: connectionDeadline(subscription.trial_start) },
-              )
+              if (isWaitingForConnection(subscription)) {
+                subscription = await stripe.subscriptions.update(subscriptionId, { cancel_at: deadline })
+              }
             }
           }
 
@@ -344,12 +330,11 @@ Deno.serve(async (req: Request) => {
             // 再試行で通ることも多い）でも支払っている顧客がPro機能を即座に失う。
             // リトライが尽きて最終的に canceled/unpaid 等になった時点で初めて free に落とす。
             const isPastDue = status === 'past_due';
-            console.log(`Subscription status: ${status}, Plan: ${status === 'active' || status === 'trialing' || isPastDue ? 'pro' : 'free'}, isTrialing: ${isTrialing}, isPastDue: ${isPastDue}`);
-
             let plan = 'free';
-            if (status === 'active' || status === 'trialing' || isPastDue) {
-              plan = 'pro';
+            if (status === 'active' || isTrialing || isPastDue) {
+              plan = planForPrice(priceId, webPriceIds);
             }
+            console.log(`Subscription status: ${status}, Plan: ${plan}, isTrialing: ${isTrialing}, isPastDue: ${isPastDue}`);
 
             const updateData: Record<string, unknown> = { 
               stripe_customer_id: customerId,
@@ -375,8 +360,8 @@ Deno.serve(async (req: Request) => {
             } else {
                 console.log('Profile updated successfully via userId');
             }
-            // 決済が成立したこの時点で、モニター特典を付与する。
-            await grantMonitorBenefit(supabase, userId)
+            // Pro の決済が成立したこの時点で、モニター特典を付与する。
+            if (plan === 'pro') await grantMonitorBenefit(supabase, userId)
           } else {
             // Fallback: Update by stripe_customer_id if client_reference_id is missing
             console.log('No userId found, attempting update via stripe_customer_id');
@@ -408,7 +393,7 @@ Deno.serve(async (req: Request) => {
         // canceled/unpaid 等になるまではPro扱いを維持する（理由は上のcheckout.session.completed側と同じ）。
         let plan = 'free';
         if (status === 'active' || status === 'trialing' || status === 'past_due') {
-          plan = 'pro';
+          plan = planForPrice(priceId, webPriceIds);
         }
 
         console.log(`Updating plan to ${plan} for customer ${customerId}`);
@@ -426,12 +411,21 @@ Deno.serve(async (req: Request) => {
           subscriptionUpdate.current_period_end = currentPeriodEnd;
         }
 
-        const { error } = await supabase
+        const { data: owners, error } = await supabase
           .from('profiles')
           .update(subscriptionUpdate)
-          .eq('stripe_customer_id', customerId);
-          
+          .eq('stripe_customer_id', customerId)
+          .select('id');
+
         if (error) console.error('Error updating profile in subscription update:', error);
+        const ownerId = (owners as { id: string }[] | null)?.[0]?.id
+        if (ownerId && plan !== 'free') {
+          if (plan === 'pro') await grantMonitorBenefit(supabase, ownerId)
+          // プランを替えると待つ条件（公開か LINE 連携か）も替わるので、ここで確かめる。
+          await startTrialIfReady(
+            stripe.subscriptions, supabase, ownerId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
+          )
+        }
         break;
       }
       case 'payment_intent.succeeded': {

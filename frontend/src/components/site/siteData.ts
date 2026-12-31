@@ -43,12 +43,17 @@ export const PLANS = {
   free: {
     name: 'Free',
     price: '¥0',
-    items: ['予約管理（無制限）', 'キーワード応答 10件まで', 'ポイントカードの基本機能', '一部の機能に制限があります'],
+    items: ['予約管理（無制限）', 'Web予約ページ', 'キーワード応答 10件まで', 'ポイントカードの基本機能', '一部の機能に制限があります'],
+  },
+  web: {
+    name: 'Web',
+    price: '¥980',
+    items: ['Freeの機能すべて', 'WebチャットのAI自動回答', 'Googleカレンダー連携'],
   },
   pro: {
     name: 'Pro',
-    price: '¥4,980',
-    items: ['すべての機能', 'Googleカレンダー連携', 'デジタル会員証（フル機能）', 'キーワード応答の件数無制限とAI応答', '詳細な分析レポート'],
+    price: '¥2,980',
+    items: ['すべての機能', 'LINEのAI自動返信', 'デジタル会員証（フル機能）', 'キーワード応答の件数無制限', '詳細な分析レポート'],
   },
   executive: {
     name: 'Executive',
@@ -58,3 +63,4 @@ export const PLANS = {
 } as const
 
 export const SETUP_SERVICE_PRICE = '¥9,980'
+export const AI_LIMIT_NOTE = '短い時間に利用が集中したときは、AIの回答を一時的に止めることがあります。時間がたつと自動で再開します。'

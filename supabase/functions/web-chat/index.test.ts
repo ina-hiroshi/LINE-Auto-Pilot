@@ -19,6 +19,8 @@ function setup() {
     asked: '',
     saveError: false,
     ai: false,
+    plan: 'pro',
+    resumeAt: null as string | null,
   }
   const rpc: Record<string, unknown>[] = []
   const db = createFakeSupabase((q: FakeQuery) => {
@@ -45,7 +47,7 @@ function setup() {
       return Promise.resolve({ data: null, error: { message: 'x' } })
     }
     return Promise.resolve({
-      data: name === 'effective_plan' ? 'pro' : true,
+      data: name === 'effective_plan' ? state.plan : name === 'reserve_ai_reply' ? state.resumeAt : true,
       error: null,
     })
   }
@@ -162,4 +164,26 @@ Deno.test('制限: AIを使わない店でも、続けた質問は待たせて�
     assertEquals([limited.status, limited.body.retry_after], [429, 10])
   }
   assertEquals(saved().length, 0)
+})
+
+Deno.test('上限: 止まっている間は連絡先を案内し、質問は店に残さない', async () => {
+  const { post, state, saved, rpc } = setup()
+  Deno.env.set('GEMINI_API_KEY', 'test')
+  try {
+    state.ai = true
+    state.plan = 'web'
+    state.resumeAt = '2026-12-31T10:00:00Z'
+    const result = await post({ message: '駐車場は？' })
+    assertEquals([result.status, result.body.unanswered, 'paused' in result.body], [200, true, false])
+    assertEquals(result.body.contact.line_url.startsWith('https://line.me/'), true)
+    assertEquals(saved().length, 0)
+    assertEquals(rpc.filter((call) => call.name === 'reserve_ai_reply').map((call) => call.p_channel), ['web'])
+    assertEquals(rpc.some((call) => call.name === 'reserve_ai_generation'), false)
+    state.plan = 'free'
+    rpc.length = 0
+    assertEquals((await post({ message: '年払いは？' })).body.unanswered, true)
+    assertEquals(rpc.some((call) => call.name === 'reserve_ai_reply'), false)
+  } finally {
+    Deno.env.delete('GEMINI_API_KEY')
+  }
 })

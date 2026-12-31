@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Plus, Clock, Calendar, TrendingUp } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { toErrorMessage, toErrorMessageAsync } from '../lib/errorUtils'
-import { isPaidPlan } from '../lib/planUtils'
+import { hasWebFeatures } from '../lib/planUtils'
 import { isLineCustomer } from '../lib/reservationStatus'
 import { useStoreResources } from '../hooks/useStoreResources'
 import { usePointOperation, type MembershipCardSettings } from '../hooks/usePointOperation'
@@ -66,7 +66,7 @@ export default function Reservations() {
   const [modifyMenuId, setModifyMenuId] = useState<string>('')
   const [modifyMemo, setModifyMemo] = useState<string>('')
   const [actionLoading, setActionLoading] = useState(false)
-  const [isPro, setIsPro] = useState(false)
+  const [hasWeb, setHasWeb] = useState(false)
 
   // Googleイベント詳細モーダル State
   const [isGoogleEventModalOpen, setIsGoogleEventModalOpen] = useState(false)
@@ -254,7 +254,7 @@ export default function Reservations() {
   }, [fetchCalendars])
 
   const fetchGoogleEvents = useCallback(async () => {
-    if (!isGoogleConnected || !selectedCalendarId || viewMode !== 'calendar' || !isPro) return
+    if (!isGoogleConnected || !selectedCalendarId || viewMode !== 'calendar' || !hasWeb) return
     
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -306,7 +306,7 @@ export default function Reservations() {
     } catch (error) {
       console.error('Fetch Google Events Error:', error)
     }
-  }, [calendarView, currentDate, isGoogleConnected, selectedCalendarId, viewMode, isPro])
+  }, [calendarView, currentDate, isGoogleConnected, selectedCalendarId, viewMode, hasWeb])
 
   useEffect(() => {
     fetchGoogleEvents()
@@ -397,7 +397,7 @@ export default function Reservations() {
       // Get Profile for Plan
       const { data: plan, error: planError } = await supabase.rpc('my_effective_plan')
       
-      setIsPro(!planError && isPaidPlan(plan))
+      setHasWeb(!planError && hasWebFeatures(plan))
       
       const currentStore = stores?.[0]
       if (!currentStore) return
@@ -962,7 +962,7 @@ export default function Reservations() {
                   className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition flex items-center justify-center gap-1 whitespace-nowrap ${viewMode === 'calendar' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
                 >
                   カレンダー
-                  {!isPro && <ProBadge />}
+                  {!hasWeb && <ProBadge label="Web以上" />}
                 </button>
               </div>
               <button
@@ -1011,12 +1011,13 @@ export default function Reservations() {
         />
       ) : (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden min-h-[600px] relative">
-          {!isPro && (
+          {!hasWeb && (
             <ProLockOverlay
               title="Googleカレンダー連携"
+              plan="web"
               description={
                 <>
-                  Googleカレンダー連携機能を使用するには、Proプランへのアップグレードが必要です。
+                  Googleカレンダー連携機能を使用するには、Webプラン（月980円）以上へのアップグレードが必要です。
                   <br />
                   予約の自動同期やダブルブッキング防止機能が利用可能になります。
                 </>
@@ -1026,7 +1027,7 @@ export default function Reservations() {
           {!isGoogleConnected ? (
             <GoogleCalendarSyncConnect
               calendarLoading={calendarLoading}
-              isPro={isPro}
+              isPro={hasWeb}
               onConnect={handleGoogleConnect}
             />
           ) : !selectedCalendarId ? (

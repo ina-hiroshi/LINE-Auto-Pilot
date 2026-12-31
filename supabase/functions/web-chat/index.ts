@@ -36,9 +36,9 @@ export function createHandler(db: SupabaseClient) {
         .eq('id', body.store_id).eq('web_enabled', true).maybeSingle()
       if (error) throw new Error('Store lookup failed')
       if (!store) return json({ error: 'unavailable' }, 404)
-      const answer = await aiReply(db, store.id, message, req)
+      const { paused, ...answer } = await aiReply(db, store.id, message, req)
       if (!answer.unanswered) return json(answer)
-      await saveQuestion(db, store.id, message)
+      if (!paused) await saveQuestion(db, store.id, message)
       return json({
         ...answer,
         contact: await storeContact(db, store, message),

@@ -42,6 +42,9 @@ const getProPriceId = (): string => {
 
 export const PRO_PRICE_ID = getProPriceId()
 
+/** Webプランの価格ID。設定するまでは申し込めないので、画面では準備中と出す。 */
+export const WEB_PRICE_ID: string | undefined = import.meta.env.VITE_STRIPE_WEB_PRICE_ID || undefined
+
 /**
  * 初期設定代行サービスの価格ID
  * 

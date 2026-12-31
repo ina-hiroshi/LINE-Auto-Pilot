@@ -30,7 +30,7 @@ import {
 import Modal from '../../../components/Modal'
 import type { AnalyticsData, StoreDetail } from '../types'
 
-export type AdminUserPlan = 'free' | 'pro' | 'executive'
+export type AdminUserPlan = 'free' | 'web' | 'pro' | 'executive'
 
 export interface UserAnalyticsTabProps {
   loading: boolean
@@ -68,7 +68,7 @@ export function UserAnalyticsTab(props: UserAnalyticsTabProps) {
   useEffect(() => {
     if (selectedStoreDetail) {
       const p = selectedStoreDetail.plan
-      setPlanDraft(p === 'pro' || p === 'executive' ? p : 'free')
+      setPlanDraft(p === 'web' || p === 'pro' || p === 'executive' ? p : 'free')
     }
   }, [selectedStoreDetail])
 
@@ -334,7 +334,7 @@ export function UserAnalyticsTab(props: UserAnalyticsTabProps) {
                             : 'bg-gray-100 text-gray-800'
                       }`}
                     >
-                      {detail.plan === 'executive' ? 'Executive' : detail.plan === 'pro' ? 'Pro' : 'Free'}
+                      {detail.plan === 'executive' ? 'Executive' : detail.plan === 'pro' ? 'Pro' : detail.plan === 'web' ? 'Web' : 'Free'}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm">
@@ -418,6 +418,7 @@ export function UserAnalyticsTab(props: UserAnalyticsTabProps) {
                         className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-primary-500 outline-none disabled:opacity-50"
                       >
                         <option value="free">Free</option>
+                        <option value="web">Web</option>
                         <option value="pro">Pro</option>
                         <option value="executive">Executive</option>
                       </select>
@@ -425,7 +426,7 @@ export function UserAnalyticsTab(props: UserAnalyticsTabProps) {
                         type="button"
                         disabled={(() => {
                           const normalized =
-                            selectedStoreDetail.plan === 'pro' || selectedStoreDetail.plan === 'executive'
+                            selectedStoreDetail.plan === 'web' || selectedStoreDetail.plan === 'pro' || selectedStoreDetail.plan === 'executive'
                               ? selectedStoreDetail.plan
                               : 'free'
                           return planSaving || planDraft === normalized

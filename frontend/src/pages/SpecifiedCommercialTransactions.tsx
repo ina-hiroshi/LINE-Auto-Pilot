@@ -115,8 +115,13 @@ const SpecifiedCommercialTransactions: React.FC = () => {
                   <p className="text-sm text-ink-soft">/月（税込）</p>
                 </div>
                 <div className="bg-counter/60 rounded-xl p-6 border border-rule">
+                  <h3 className="font-bold text-ink mb-2">Webプラン</h3>
+                  <p className="text-2xl font-bold text-primary-800 mb-1">¥980</p>
+                  <p className="text-sm text-ink-soft">/月（税込）</p>
+                </div>
+                <div className="bg-counter/60 rounded-xl p-6 border border-rule">
                   <h3 className="font-bold text-ink mb-2">Proプラン</h3>
-                  <p className="text-2xl font-bold text-primary-800 mb-1">¥4,980</p>
+                  <p className="text-2xl font-bold text-primary-800 mb-1">¥2,980</p>
                   <p className="text-sm text-ink-soft">/月（税込）</p>
                 </div>
                 <div className="bg-counter/60 rounded-xl p-6 border border-rule">
@@ -177,7 +182,7 @@ const SpecifiedCommercialTransactions: React.FC = () => {
                 <div className="bg-counter/60 rounded-xl p-6 border border-rule">
                   <h3 className="font-bold text-ink mb-3">支払時期</h3>
                   <p className="text-ink">
-                    月額プランは毎月の契約更新日に自動的に課金されます。Proプランは、LINE公式アカウントとの連携が済んだ日から30日間の無料お試しのあと、毎月の契約更新日に自動で課金されます（お試しを利用済みの方は、登録時に初回のお支払いがあります）。
+                    月額プランは毎月の契約更新日に自動的に課金されます。Webプランは予約ページを公開した日から、Proプランは、LINE公式アカウントとの連携が済んだ日から30日間の無料お試しのあと、毎月の契約更新日に自動で課金されます（お試しを利用済みの方は、登録時に初回のお支払いがあります）。
                   </p>
                 </div>
               </div>

@@ -72,7 +72,10 @@ const pickLineCredentials = (settings: LineSettingsState) => ({
 export default function LineSettings() {
 // const location = useLocation()
 
-	const [activeTab, setActiveTab] = useState<LineSettingsTab>('connection')
+	const [activeTab, setActiveTab] = useState<LineSettingsTab>(
+		// 契約中の人がほかの画面でプランを選ぶと、?tab=plan 付きで戻ってくる。
+		new URLSearchParams(window.location.search).get('tab') === 'plan' ? 'plan' : 'connection',
+	)
 	const [loading, setLoading] = useState(true)
 	const tutorial = usePageTutorial('line-settings', { ready: !loading, tab: activeTab, setTab: setActiveTab })
 	const [saving, setSaving] = useState(false)

@@ -3,7 +3,9 @@ import { supabase } from '../../../lib/supabase'
 import { Loader2, Check, Shield, Gift, AlertTriangle, Clock } from 'lucide-react'
 import Toast from '../../../components/Toast'
 import Modal from '../../../components/Modal'
-import { PRO_PRICE_ID } from '../../../constants/stripe'
+import { PRO_PRICE_ID, WEB_PRICE_ID } from '../../../constants/stripe'
+import { PlanCards } from './PlanCards'
+import { planChangeMessage, type SelectablePlan } from './planChangeMessage'
 import { IS_PRE_RELEASE_MODE } from '../../../constants/releaseMode'
 
 export function PlanTab() {
@@ -27,6 +29,7 @@ export function PlanTab() {
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [changingTo, setChangingTo] = useState<SelectablePlan | null>(null)
 
   useEffect(() => {
     fetchSubscription()
@@ -59,7 +62,7 @@ export function PlanTab() {
     }
   }
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: SelectablePlan) => {
     setProcessing(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -72,7 +75,7 @@ export function PlanTab() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          price_id: PRO_PRICE_ID,
+          price_id: plan === 'web' ? WEB_PRICE_ID : PRO_PRICE_ID,
           return_url: window.location.href,
         }),
       })
@@ -86,6 +89,21 @@ export function PlanTab() {
     } finally {
       setProcessing(false)
     }
+  }
+
+  const handleChangePlan = async () => {
+    if (!changingTo) return
+    setProcessing(true)
+    const { error } = await supabase.functions.invoke('manage-plan', { body: { action: 'change', plan: changingTo } })
+    setProcessing(false)
+    setChangingTo(null)
+    if (error) {
+      setToast({ isVisible: true, message: 'プランを変更できませんでした。契約内容を確かめて、もう一度お試しください。', type: 'error' })
+      return
+    }
+    // DB の反映は Stripe の通知のあとになるので、画面だけ先に替える。
+    setSubscription((previous) => previous && { ...previous, plan: changingTo })
+    setToast({ isVisible: true, message: `${changingTo === 'web' ? 'Web' : 'Pro'}プランに変更しました。`, type: 'success' })
   }
 
   const handleManageSubscription = async () => {
@@ -162,7 +180,9 @@ export function PlanTab() {
     )
   }
 
-  const isPro = subscription?.plan === 'pro'
+  const plan = subscription?.plan ?? 'free'
+  const isPaid = plan !== 'free'
+  const planName = plan === 'web' ? 'Web' : 'Pro'
   const hasUsedTrial = subscription?.has_used_trial || false
   const connectionDeadline = subscription?.trial_connection_deadline
   // 連携待ちの契約も Stripe では trialing なので、連携期限の表示を優先する
@@ -181,7 +201,7 @@ export function PlanTab() {
       {ecEntitled && <p className="text-sm text-primary-700">IToguchi EC の契約で、有料の機能を使えます。</p>}
 
       {/* プレリリース特典 or リリース特典バナー（トライアル未使用 & Proプラン未加入の場合のみ表示） */}
-      {!isPro && !hasUsedTrial && IS_PRE_RELEASE_MODE && (
+      {!isPaid && !hasUsedTrial && IS_PRE_RELEASE_MODE && (
         /* プレリリースモニター特典 */
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-4">
@@ -195,7 +215,7 @@ export function PlanTab() {
                   2ヶ月無料
                 </div>
                 <p className="text-primary-100 text-sm">
-                  Proプラン（通常 ¥4,980/月）が無料で使えます
+                  Proプラン（通常 ¥2,980/月）が無料で使えます
                 </p>
               </div>
               <ul className="space-y-2">
@@ -229,7 +249,7 @@ export function PlanTab() {
       )}
 
       {/* 正式リリース時のリリース特典（トライアル未使用 & Proプラン未加入の場合のみ表示） */}
-      {!isPro && !hasUsedTrial && !IS_PRE_RELEASE_MODE && (
+      {!isPaid && !hasUsedTrial && !IS_PRE_RELEASE_MODE && (
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-4">
             <Gift className="w-6 h-6" />
@@ -238,12 +258,12 @@ export function PlanTab() {
           <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
             <div className="text-3xl font-bold text-yellow-300 mb-2">30日間無料</div>
             <p className="text-primary-100 text-sm mb-3">
-              Proプラン（通常 ¥4,980/月）を、LINE公式アカウントとの連携が済んだ日から30日間お試しいただけます。連携が済むまで料金はかかりません。
+              Webプラン（月額¥980）は予約ページを公開した日から、Proプラン（月額¥2,980）はLINE公式アカウントとの連携が済んだ日から、30日間お試しいただけます。それまで料金はかかりません。お試しは、どちらか1回です。
             </p>
             <ul className="space-y-2 text-sm">
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-yellow-300 shrink-0 mt-0.5" />
-                <span>Proプランの全機能を<span className="font-bold text-yellow-300">30日間無料</span>で利用可能</span>
+                <span>選んだプランの機能を<span className="font-bold text-yellow-300">30日間無料</span>で利用可能</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-yellow-300 shrink-0 mt-0.5" />
@@ -254,17 +274,17 @@ export function PlanTab() {
         </div>
       )}
 
-      {isPro && (connectionDeadline || isTrialing || periodEnd) && (
+      {isPaid && (connectionDeadline || isTrialing || periodEnd) && (
         <div className={`border rounded-lg p-4 flex items-start space-x-3 ${connectionDeadline ? 'bg-amber-50 border-amber-200' : 'bg-blue-50 border-blue-100'}`}>
           <StatusIcon className={`w-5 h-5 mt-0.5 shrink-0 ${connectionDeadline ? 'text-amber-800' : 'text-blue-600'}`} aria-hidden="true" />
           <div>
             <h4 className={`text-sm font-bold ${connectionDeadline ? 'text-amber-900' : 'text-blue-900'}`}>
-              {connectionDeadline ? 'LINE連携待ち' : isTrialing ? '無料お試し中' : 'Proプランをご利用中'}
+              {connectionDeadline ? (plan === 'web' ? '予約ページの公開待ち' : 'LINE連携待ち') : isTrialing ? '無料お試し中' : `${planName}プランをご利用中`}
             </h4>
             {connectionDeadline ? (
               <div className="text-sm text-amber-800 mt-1 space-y-1">
-                <p>Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。連携が済むまで料金はかかりません。</p>
-                <p>{new Date(connectionDeadline).toLocaleDateString('ja-JP')}までに連携が済まない場合は、料金をいただかずに解約され、Freeプランに戻ります。</p>
+                <p>{plan === 'web' ? 'Webプランは、予約ページを公開した日から30日間無料です。公開するまで料金はかかりません。' : 'Proプランは、LINE公式アカウントとの連携が済んだ日から30日間無料です。連携が済むまで料金はかかりません。'}</p>
+                <p>{new Date(connectionDeadline).toLocaleDateString('ja-JP')}までに{plan === 'web' ? '公開しない' : '連携が済まない'}場合は、料金をいただかずに解約され、Freeプランに戻ります。</p>
               </div>
             ) : (
               <p className="text-sm text-blue-700 mt-1">
@@ -284,123 +304,14 @@ export function PlanTab() {
         </div>
       )}
 
-      <div className="grid md:grid-cols-3 gap-6">
-        {/* Free Plan */}
-        <div className={`bg-white p-6 rounded-2xl shadow-sm border ${!isPro ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'} flex flex-col`}>
-          <div className="mb-4">
-            <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-bold uppercase tracking-wider">Starter</span>
-          </div>
-          <h3 className="text-xl font-bold text-slate-900 mb-2">Free</h3>
-          <div className="flex items-baseline mb-6">
-            <span className="text-3xl font-bold text-slate-900">¥0</span>
-            <span className="text-slate-500 ml-2">/月</span>
-          </div>
-          <ul className="space-y-3 mb-8 flex-1">
-            {[
-              '予約・売上管理（無制限）',
-              '固定応答 10件',
-              'ポイントカード基本機能',
-              '※一部機能制限あり'
-            ].map((item, i) => (
-              <li key={i} className="flex items-center text-sm text-slate-600">
-                <Check className="w-4 h-4 text-primary-500 mr-3 shrink-0" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          {!isPro ? (
-            <div className="w-full py-2 px-4 text-center bg-slate-100 text-slate-500 rounded-lg font-bold text-sm cursor-default">
-              現在のプラン
-            </div>
-          ) : (
-            <button
-              onClick={handleManageSubscription}
-              disabled={processing}
-              className="w-full py-2 px-4 text-center bg-white border border-slate-300 text-slate-600 rounded-lg font-bold hover:bg-slate-50 transition text-sm flex items-center justify-center"
-            >
-              {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Freeプランにダウングレード'}
-            </button>
-          )}
-        </div>
+      <PlanCards
+        currentPlan={plan}
+        hasUsedTrial={hasUsedTrial}
+        processing={processing}
+        onSelect={(next) => (isPaid ? setChangingTo(next) : void handleUpgrade(next))}
+        onDowngrade={handleManageSubscription}
+      />
 
-        {/* Pro Plan */}
-        <div className={`bg-white p-6 rounded-2xl shadow-xl border-2 ${isPro ? 'border-blue-500' : 'border-primary-500'} relative flex flex-col transform md:-translate-y-2`}>
-          <div className="absolute top-0 right-0 bg-primary-500 text-white text-xs font-bold px-4 py-1.5 rounded-bl-xl rounded-tr-xl">
-            おすすめ
-          </div>
-          <div className="mb-4">
-            <span className="px-3 py-1 bg-primary-50 text-primary-600 rounded-full text-xs font-bold uppercase tracking-wider">Standard</span>
-          </div>
-          <h3 className="text-xl font-bold text-slate-900 mb-2">Pro</h3>
-          {!isPro && !hasUsedTrial && (
-            <div className="mb-2">
-              <span className="inline-block bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded">
-                {IS_PRE_RELEASE_MODE ? '2ヶ月無料' : '連携の日から30日間無料'}
-              </span>
-            </div>
-          )}
-          <div className="flex items-baseline mb-6">
-            <span className="text-3xl font-bold text-slate-900">¥4,980</span>
-            <span className="text-slate-500 ml-2">/月</span>
-          </div>
-          <ul className="space-y-3 mb-8 flex-1">
-            {[
-              '全機能解放',
-              'Googleカレンダー連携',
-              'デジタル会員証（フル機能）',
-              '無制限応答 & AI応答',
-              '詳細分析レポート'
-            ].map((item, i) => (
-              <li key={i} className="flex items-center text-sm text-slate-700 font-medium">
-                <Check className="w-4 h-4 text-primary-600 mr-3 shrink-0" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          
-          {isPro ? (
-            <div className="w-full py-2 px-4 text-center bg-blue-50 text-blue-600 rounded-lg font-bold text-sm">
-              利用中
-            </div>
-          ) : (
-            <button
-              onClick={handleUpgrade}
-              disabled={processing}
-              className="w-full py-2 px-4 text-center bg-primary-600 text-white rounded-lg font-bold hover:bg-primary-700 transition shadow-lg shadow-primary-200 text-sm flex items-center justify-center"
-            >
-              {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Proプランを選択'}
-            </button>
-          )}
-        </div>
-
-        {/* Executive Plan */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col opacity-75">
-          <div className="mb-4">
-            <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-bold uppercase tracking-wider">Coming Soon</span>
-          </div>
-          <h3 className="text-xl font-bold text-slate-900 mb-2">Executive</h3>
-          <div className="flex items-baseline mb-6">
-            <span className="text-2xl font-bold text-slate-900">¥19,800〜</span>
-            <span className="text-slate-500 ml-2">/月</span>
-          </div>
-          <ul className="space-y-3 mb-8 flex-1">
-            {[
-              '複数店舗管理',
-              'ホワイトラベル',
-              '個別相談・コンサル',
-              '独自開発の依頼権'
-            ].map((item, i) => (
-              <li key={i} className="flex items-center text-sm text-slate-600">
-                <Check className="w-4 h-4 text-primary-500 mr-3 shrink-0" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <button disabled className="w-full py-2 px-4 text-center bg-slate-100 text-slate-400 rounded-lg font-bold text-sm cursor-not-allowed">
-            準備中
-          </button>
-        </div>
-      </div>
       {/* アカウント削除 */}
       <div className="border-2 border-red-200 bg-red-50 rounded-2xl p-6">
         <div className="flex items-start space-x-3">
@@ -430,6 +341,17 @@ export function PlanTab() {
           </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={changingTo !== null}
+        onClose={() => setChangingTo(null)}
+        onConfirm={() => void handleChangePlan()}
+        title="プランを変更しますか？"
+        message={changingTo ? planChangeMessage(changingTo) : ''}
+        confirmText="変更する"
+        cancelText="キャンセル"
+        isLoading={processing}
+      />
 
       <Modal
         isOpen={showDeleteModal}

@@ -1,0 +1,52 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Stripe } from './stripe-client.ts'
+import { buildStartTrialUpdate, isWaitingForConnection } from './connection-trial.ts'
+import { ClientVisibleError } from './error-utils.ts'
+import { planForPrice } from './plan-utils.ts'
+import { isTrialReady } from './trial-ready.ts'
+
+type Subscription = Stripe.Subscription
+type Subscriptions = Pick<Stripe['subscriptions'], 'retrieve' | 'update'>
+export type PlanPrices = { web: string[]; pro: string[] }
+
+/** 契約が続いていて、新しく申し込むと二重の契約になる状態か */
+export function hasLiveSubscription(profile: { subscription_id?: string | null; subscription_status?: string | null } | null): boolean {
+  return Boolean(profile?.subscription_id) && ['active', 'trialing', 'past_due'].includes(profile?.subscription_status ?? '')
+}
+
+/** 無料期間の開始を待っている契約で、条件がそろっていれば数え始める。そろっていなければ何もしない。 */
+export async function startTrialIfReady(
+  subscriptions: Subscriptions,
+  db: SupabaseClient,
+  ownerId: string,
+  subscription: Subscription,
+  webPriceIds: string[],
+  nowSec: number,
+): Promise<Subscription> {
+  if (!isWaitingForConnection(subscription)) return subscription
+  const plan = planForPrice(subscription.items.data[0].price.id, webPriceIds)
+  if (!(await isTrialReady(db, ownerId, plan))) return subscription
+  return await subscriptions.update(subscription.id, buildStartTrialUpdate(nowSec))
+}
+
+/** いまの契約の価格を替える。無料期間は引き継ぎ、支払い中の差額は日割りで次回の請求に入れる。 */
+export async function changePlan(
+  subscriptions: Subscriptions,
+  profile: { subscription_id?: string | null; subscription_status?: string | null } | null,
+  plan: 'web' | 'pro',
+  prices: PlanPrices,
+): Promise<Subscription> {
+  if (!hasLiveSubscription(profile)) throw new ClientVisibleError('変更できる契約がありません', 409)
+  const price = prices[plan][0]
+  if (!price) throw new Error('Plan price is not set')
+  const subscription = await subscriptions.retrieve(profile!.subscription_id!)
+  const item = subscription.items.data[0]
+  if (planForPrice(item.price.id, prices.web) === plan) throw new ClientVisibleError('すでにこのプランをご利用中です', 409)
+  if (subscription.cancel_at_period_end) {
+    throw new ClientVisibleError('解約の予定が入っています。先に「契約内容の確認・変更」で解約を取り消してください', 409)
+  }
+  return await subscriptions.update(subscription.id, {
+    items: [{ id: item.id, price }],
+    proration_behavior: 'create_prorations',
+  })
+}

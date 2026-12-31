@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Edit2, Trash2, X, Save, MessageSquare, Tag, Loader2, Upload, FileText, Settings, BookOpen, Search, Crown, Smartphone, RefreshCw, Send, Link as LinkIcon, AlertCircle } from 'lucide-react';
+import WebQuestions from '../features/web-questions/WebQuestions';
+import { useWebQuestionCount } from '../features/web-questions/useWebQuestionCount';
+import { MessageCircleQuestion, Plus, Edit2, Trash2, X, Save, MessageSquare, Tag, Loader2, Upload, FileText, Settings, BookOpen, Search, Crown, Smartphone, RefreshCw, Send, Link as LinkIcon, AlertCircle } from 'lucide-react';
 import ProBadge from '../components/ProBadge';
 import { supabase } from '../lib/supabase';
-import { isPaidPlan } from '../lib/planUtils';
+import { isPaidPlan, hasWebFeatures } from '../lib/planUtils';
+import AiPauseNotice from '../components/AiPauseNotice';
 import { extractTextFromFile, extractTextFromPdfBuffer } from '../lib/fileParser';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
@@ -41,7 +44,7 @@ type KnowledgeDoc = {
   extracted_text?: string
 }
 
-export type TabType = 'keyword' | 'ai_settings' | 'knowledge';
+export type TabType = 'keyword' | 'ai_settings' | 'knowledge' | 'questions';
 
 // --- Components ---
 
@@ -156,11 +159,13 @@ export default function AutoResponses() {
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<TabType>(
-    initialTab === 'ai_settings' || initialTab === 'knowledge' ? initialTab : 'keyword'
+    initialTab === 'ai_settings' || initialTab === 'knowledge' || initialTab === 'questions' ? initialTab : 'keyword'
   );
   const [loading, setLoading] = useState(true);
   const [storeId, setStoreId] = useState<string | null>(null);
+  const webQuestions = useWebQuestionCount(storeId);
   const [isPro, setIsPro] = useState(false);
+  const [hasWeb, setHasWeb] = useState(false);
   const [toast, setToast] = useState<{ isVisible: boolean; message: string; type: 'success' | 'error' }>({ isVisible: false, message: '', type: 'success' });
   const tutorial = usePageTutorial('auto-responses', { ready: !loading, tab: activeTab, setTab: setActiveTab });
 
@@ -214,6 +219,15 @@ export default function AutoResponses() {
     };
   }, []);
 
+  const loadDocuments = async (id: string) => {
+    const { data: docs } = await supabase
+      .from('knowledge_base')
+      .select('*')
+      .eq('store_id', id)
+      .order('created_at', { ascending: false });
+    if (docs) setDocuments(docs);
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -224,6 +238,7 @@ export default function AutoResponses() {
       const { data: plan, error: planError } = await supabase.rpc('my_effective_plan');
       
       setIsPro(!planError && isPaidPlan(plan));
+      setHasWeb(!planError && hasWebFeatures(plan));
 
       // Get store_id
       const { data: store } = await supabase
@@ -281,14 +296,7 @@ export default function AutoResponses() {
         }
       }
 
-      // --- Fetch Knowledge Base ---
-      const { data: docs } = await supabase
-        .from('knowledge_base')
-        .select('*')
-        .eq('store_id', store.id)
-        .order('created_at', { ascending: false });
-
-      if (docs) setDocuments(docs);
+      await loadDocuments(store.id);
 
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -818,15 +826,28 @@ export default function AutoResponses() {
               label: 'AI基本設定',
               icon: Settings,
               title: 'AI基本設定',
-              badge: !isPro ? <ProBadge className="hidden md:inline-flex" /> : undefined,
+              badge: !hasWeb ? <ProBadge className="hidden md:inline-flex" label="Web以上" /> : undefined,
             },
             {
               id: 'knowledge',
               label: 'AI学習データ',
               icon: BookOpen,
               title: 'AI学習データ',
-              badge: !isPro ? <ProBadge className="hidden md:inline-flex" /> : undefined,
+              badge: !hasWeb ? <ProBadge className="hidden md:inline-flex" label="Web以上" /> : undefined,
             },
+            // Webページを公開している店だけに出す
+            ...(hasWeb && webQuestions.enabled
+              ? [{
+                  id: 'questions' as const,
+                  label: '答えられなかった質問',
+                  icon: MessageCircleQuestion,
+                  badge: webQuestions.count > 0 ? (
+                    <span className="min-w-[1.25rem] rounded-full bg-red-500 px-1.5 text-center text-xs font-bold leading-5 text-white" aria-label={`未回答 ${webQuestions.count}件`}>
+                      {webQuestions.count}
+                    </span>
+                  ) : undefined,
+                }]
+              : []),
           ]}
         />
         </div>
@@ -858,7 +879,7 @@ export default function AutoResponses() {
                       {rules.length}
                     </span>
                     {!isPro ? (
-                      <span className="text-gray-400">/ 10 (Free)</span>
+                      <span className="text-gray-400">/ 10</span>
                     ) : (
                       <span className="text-primary-600 font-medium flex items-center gap-1">
                         <Crown size={14} />
@@ -954,17 +975,22 @@ export default function AutoResponses() {
           {/* --- AI Settings Content --- */}
           {activeTab === 'ai_settings' && (
             <div className="p-6 relative">
-              {!isPro && (
+              {!hasWeb && (
                 <ProLockOverlay 
+                  plan="web"
                   description={
                     <>
-                      AI自動応答機能を使用するにはProプランへのアップグレードが必要です。<br />
+                      AI自動応答機能を使用するにはWebプラン（月980円）以上へのアップグレードが必要です。<br />
                       AIがお客様の質問に自動で回答し、接客を効率化します。
                     </>
                   }
                 />
               )}
-              <div className={`grid grid-cols-1 lg:grid-cols-2 gap-8 ${!isPro ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+              {hasWeb && storeId && <AiPauseNotice storeId={storeId} />}
+              {hasWeb && !isPro && (
+                <p className="mb-4 text-sm text-slate-700">Webプランでは、AIはWebチャットの質問に答えます。LINEへの自動返信はProプランで使えます。</p>
+              )}
+              <div className={`grid grid-cols-1 lg:grid-cols-2 gap-8 ${!hasWeb ? 'opacity-50 pointer-events-none select-none' : ''}`}>
                 <div className="space-y-8">
                   {/* Enable Switch */}
                   <div data-tour="auto-responses.ai-settings" className="flex items-center justify-between p-5 bg-gray-50 rounded-xl border border-gray-100">
@@ -1077,20 +1103,28 @@ export default function AutoResponses() {
             </div>
           )}
 
+          {/* --- 答えられなかった質問 --- */}
+          {activeTab === 'questions' && storeId && hasWeb && (
+            <div className="p-6">
+              <WebQuestions storeId={storeId} onSaved={() => void loadDocuments(storeId)} />
+            </div>
+          )}
+
           {/* --- Knowledge Base Content --- */}
           {activeTab === 'knowledge' && (
             <div className="p-6 relative">
-              {!isPro && (
+              {!hasWeb && (
                 <ProLockOverlay 
+                  plan="web"
                   description={
                     <>
-                      AI学習データ機能を使用するにはProプランへのアップグレードが必要です。<br />
+                      AI学習データ機能を使用するにはWebプラン（月980円）以上へのアップグレードが必要です。<br />
                       店舗独自の資料をAIに学習させ、より正確な回答を実現します。
                     </>
                   }
                 />
               )}
-              <div className={`grid grid-cols-1 lg:grid-cols-2 gap-8 ${!isPro ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+              <div className={`grid grid-cols-1 lg:grid-cols-2 gap-8 ${!hasWeb ? 'opacity-50 pointer-events-none select-none' : ''}`}>
                 <div className="space-y-6">
                   {/* Character Count Display */}
                   <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">

@@ -5,6 +5,7 @@ import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { getGeminiUrl, KNOWLEDGE_BASE_MAX_CHARS } from '../_shared/ai-config.ts'
 import { createLogger } from '../_shared/logger.ts'
 import { isPaidPlan } from '../_shared/plan-utils.ts'
+import { aiReplyPaused } from '../_shared/ai-reply-limit.ts'
 import { checkAiRateLimit, recordAiUsage, maybeCleanupRateLimits } from '../_shared/rate-limiter.ts'
 import { selectAutoResponse, shouldDeferKeywordToAi } from '../_shared/auto-response.ts'
 import { judgeKeywordReplyFit } from '../_shared/keyword-judge.ts'
@@ -543,6 +544,9 @@ Deno.serve(async (req: Request) => {
                 continue
               }
               replyText = CONFIG.RATE_LIMIT_FALLBACK
+              status = 'manual_reply_needed'
+            } else if (await aiReplyPaused(supabase, storeId, 'line')) {
+              replyText = await pickManualFallbackReply(supabase, storeId, userId)
               status = 'manual_reply_needed'
             } else {
               console.log('Fallback to AI')

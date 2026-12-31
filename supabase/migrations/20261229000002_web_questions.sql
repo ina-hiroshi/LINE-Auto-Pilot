@@ -22,7 +22,17 @@ alter publication supabase_realtime add table public.web_questions;
 create function public.save_web_question(p_store_id uuid, p_question text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  INSERT INTO public.web_questions (store_id, question) VALUES (p_store_id, p_question) ON CONFLICT (store_id, question) DO UPDATE SET times = web_questions.times + 1, updated_at = clock_timestamp();
+  declare
+    cleaned text := p_question;
+  begin
+    cleaned := regexp_replace(cleaned, E'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g');
+    cleaned := regexp_replace(cleaned, E'[\\s\u0001-\u001F\u007F-\u009F\u2028\u2029\u3000]+', ' ', 'g');
+    cleaned := btrim(regexp_replace(cleaned, '(質問|回答) ?[：:] ?', '\1 ', 'g'));
+    IF cleaned = '' THEN
+      return;
+    END IF;
+    INSERT INTO public.web_questions (store_id, question) VALUES (p_store_id, cleaned) ON CONFLICT (store_id, question) DO UPDATE SET times = web_questions.times + 1, updated_at = clock_timestamp();
+  end;
 end;
 $$;
 revoke all on function public.save_web_question(uuid, text) from public, anon, authenticated;

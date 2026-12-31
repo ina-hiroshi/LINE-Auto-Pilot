@@ -2,15 +2,17 @@ import { useState } from 'react'
 import { Crown, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import Toast from './Toast'
-import { PRO_PRICE_ID } from '../constants/stripe'
+import { PRO_PRICE_ID, WEB_PRICE_ID } from '../constants/stripe'
 
 interface ProLockOverlayProps {
   title?: string
   description?: React.ReactNode
+  plan?: 'web' | 'pro' // plan が必要なプランであることを示す
 }
 
 export default function ProLockOverlay({ 
-  title = "Proプラン限定機能", 
+  plan = 'pro',
+  title,
   description = "この機能を使用するにはProプランへのアップグレードが必要です。" 
 }: ProLockOverlayProps) {
   const [processing, setProcessing] = useState(false)
@@ -36,7 +38,7 @@ export default function ProLockOverlay({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          price_id: PRO_PRICE_ID,
+          price_id: plan === 'web' ? WEB_PRICE_ID : PRO_PRICE_ID,
           return_url: window.location.href,
         }),
       })
@@ -58,7 +60,7 @@ export default function ProLockOverlay({
         <div className="w-16 h-16 bg-primary-100 text-primary-600 rounded-full flex items-center justify-center mx-auto mb-4">
           <Crown size={32} />
         </div>
-        <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">{title}</h3>
+        <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">{title ?? (plan === 'web' ? 'Webプラン以上の機能' : 'Proプラン限定機能')}</h3>
         <div className="text-gray-600 mb-6 text-left text-sm leading-relaxed">
           {description}
         </div>

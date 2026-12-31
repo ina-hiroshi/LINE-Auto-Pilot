@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
-/** Webページを公開しているかと、AIが答えられなかった質問の件数。サイドバーの項目とバッジに使う。 */
+/** Webページを公開しているかと、AIが答えられなかった質問の件数。「自動応答」の件数と一覧に使う。 */
 export function useWebQuestionCount(storeId: string | null): { enabled: boolean; count: number } {
   const [state, setState] = useState({ enabled: false, count: 0 })
   useEffect(() => {

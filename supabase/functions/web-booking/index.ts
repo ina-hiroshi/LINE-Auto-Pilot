@@ -8,6 +8,7 @@ import { handleGetAvailableSlots } from '../booking/handlers/slots.ts'
 import { handleCancelReservation, handleCreateReservation, handleUpdateReservation } from '../booking/handlers/reservation.ts'
 import { isValidDate, isValidUUID, isWithinMaxBookingDays } from '../booking/handlers/utils.ts'
 import { allowMail, changeEmail, createGuest, findGuest, mailGuest, storeLink } from './guest.ts'
+import { hasWebFeatures } from '../_shared/plan-utils.ts'
 import { publicInfo } from './info.ts'
 import { publicSlots } from './slots.ts'
 
@@ -32,7 +33,7 @@ async function processRequest(db: SupabaseClientType, input: Record<string, unkn
   const storeId = store_id.toLowerCase()
   const { data: store, error } = await db.from('stores')
     .select(
-      'id,name,liff_template_id,liff_theme_color,liff_logo_url,liff_logo_layout,booking_system_type,slot_interval_minutes,capacity_per_slot,max_booking_days,business_hours,booking_enable_party_size,booking_enable_staff,booking_enable_menu',
+      'id,owner_id,name,liff_template_id,liff_theme_color,liff_logo_url,liff_logo_layout,booking_system_type,slot_interval_minutes,capacity_per_slot,max_booking_days,business_hours,booking_enable_party_size,booking_enable_staff,booking_enable_menu',
     )
     .eq('id', storeId).eq('web_enabled', true).maybeSingle()
   if (error) throw new Error('Store lookup failed')
@@ -95,7 +96,11 @@ async function processRequest(db: SupabaseClientType, input: Record<string, unkn
   if (action !== 'info' && action !== 'slots' && action !== 'create' && action !== 'update') throw badRequest()
   const resources = await (await handleGetBookingResources(db, { store_id: storeId }, {})).json()
   const info = publicInfo(store, resources)
-  if (action === 'info') return info
+  if (action === 'info') {
+    // プランを確かめられないときは、チャットだけを案内しない。予約は続けられる。
+    const { data: plan } = await db.rpc('effective_plan', { p_user_id: store.owner_id })
+    return { ...info, chat: hasWebFeatures(plan) }
+  }
   const date = input.date
   if (typeof date !== 'string' || !isValidDate(date) || !isWithinMaxBookingDays(date, store.max_booking_days ?? 60)) {
     throw badRequest()

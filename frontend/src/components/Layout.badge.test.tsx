@@ -26,7 +26,9 @@ vi.mock('../lib/supabase', () => {
   }
 })
 
-it('答えられなかった質問の件数を、パソコンとスマホの両方のメニューに出す', async () => {
+it('答えられなかった質問の件数は「自動応答」に出し、メニューの項目は増やさない', async () => {
   render(<MemoryRouter initialEntries={['/customers']}><Layout /></MemoryRouter>)
   expect(await screen.findAllByLabelText('要対応 3件')).toHaveLength(2)
+  for (const badge of screen.getAllByLabelText('要対応 3件')) expect(badge.closest('a')).toHaveAttribute('href', '/auto-responses')
+  expect(screen.queryByText('AIへの質問')).toBeNull()
 })

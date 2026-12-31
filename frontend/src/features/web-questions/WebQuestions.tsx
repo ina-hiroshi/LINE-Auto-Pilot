@@ -1,34 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 type Question = { id: string; question: string; times: number }
 
-/** AIが答えられなかった質問に、店が答えを書き足す画面。答えはAIの資料に入る。 */
-export default function WebQuestionsPage() {
-  const [storeId, setStoreId] = useState('')
+/** AIが答えられなかった質問に、店が答えを書き足す欄。答えはAIの資料に入る。 */
+type Props = { storeId: string; /** 答えがAIの資料に入ったとき */ onSaved: () => void }
+export default function WebQuestions({ storeId, onSaved }: Props) {
   const [questions, setQuestions] = useState<Question[] | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    let active = true
-    void (async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data, error } = await supabase.from('stores').select('id').eq('owner_id', user.id).single()
-      if (!active) return
-      if (error || !data) setError('店舗の情報を読み込めませんでした。')
-      else setStoreId(data.id)
-    })()
-    return () => {
-      active = false
-    }
-  }, [])
-
   const refresh = useCallback(async () => {
-    if (!storeId) return
     const { data, error } = await supabase.from('web_questions').select('id,question,times').eq('store_id', storeId).order(
       'updated_at',
       { ascending: false },
@@ -42,7 +26,6 @@ export default function WebQuestionsPage() {
   }, [storeId])
 
   useEffect(() => {
-    if (!storeId) return
     void (async () => {
       await refresh()
     })()
@@ -66,7 +49,7 @@ export default function WebQuestionsPage() {
     setBusy(false)
     if (error) {
       if (error.message.includes('knowledge_full')) {
-        setError('AIの資料が上限の8,000文字に達しています。「自動応答」で資料を減らしてから保存してください。')
+        setError('AIの資料が上限の8,000文字に達しています。「AI学習データ」の資料を減らしてから保存してください。')
       } else {
         setError('保存できませんでした。もう一度お試しください。')
       }
@@ -78,6 +61,7 @@ export default function WebQuestionsPage() {
       return
     }
     setNotice('保存しました。次からAIがこの内容で答えます。')
+    onSaved()
     await refresh()
   }
 
@@ -95,31 +79,30 @@ export default function WebQuestionsPage() {
     await refresh()
   }
 
+  const empty = questions?.length === 0
+
   return (
-    <div className='mx-auto max-w-3xl space-y-6 p-4 sm:p-8'>
-      <div className='space-y-2'>
-        <h1 className='text-2xl font-bold text-slate-900'>答えられなかった質問</h1>
-        <p className='text-sm text-slate-700'>
-          答えを書いて保存すると、次からAIがその内容で答えます。質問した方への返信にはなりません。
-        </p>
-      </div>
-      {error && <p role='alert' className='text-sm font-bold text-red-700'>{error}</p>}
-      <p role='status' className='text-sm text-slate-700'>{notice}</p>
-      {questions === null && !error && <p className='text-slate-600'>読み込み中</p>}
-      {questions?.length === 0 && <p className='text-slate-600'>答えられなかった質問はありません。</p>}
+    <section aria-labelledby='web-questions'>
+      <h3 id='web-questions' className='text-lg font-bold text-gray-900'>Webチャットで答えられなかった質問</h3>
+      <p className='mt-1 max-w-3xl text-sm leading-relaxed text-gray-600'>
+        答えを書いて保存すると、次からAIがその内容で答えます。質問した方への返信にはなりません。質問の文もAIの資料に入るので、おかしな内容がないか確かめてから保存してください。
+      </p>
+      {error && <p role='alert' className='mt-3 text-sm font-bold text-red-700'>{error}</p>}
+      <p role='status' className='mt-3 text-sm text-gray-700 empty:mt-0'>{notice}</p>
+      {empty && <p className='mt-6 text-sm text-gray-600'>いまはありません。AIが答えられない質問が届くと、ここに出ます。</p>}
       {questions && questions.length > 0 && (
-        <ul className='divide-y divide-slate-200'>
+        <ul className='max-w-3xl divide-y divide-gray-200 border-b border-gray-200'>
           {questions.map((item) => (
             <li key={item.id} className='space-y-3 py-5'>
               <div className='flex items-start justify-between gap-4'>
-                <p className='font-bold text-slate-900 break-words min-w-0'>{item.question}</p>
-                <span className='shrink-0 text-sm text-slate-600'>{`${item.times}回`}</span>
+                <p className='font-bold text-gray-900 break-words min-w-0'>{item.question}</p>
+                <span className='shrink-0 text-sm text-gray-600'>{`${item.times}回`}</span>
               </div>
               <textarea
                 aria-label={`「${item.question}」への答え`}
                 rows={3}
                 maxLength={1000}
-                className='w-full rounded-lg border border-slate-300 p-3 text-base'
+                className='w-full rounded-lg border border-gray-300 p-3 text-base'
                 placeholder='例：店の前に2台分あります。'
                 value={answers[item.id] ?? ''}
                 onChange={(event) => setAnswers((previous) => ({ ...previous, [item.id]: event.target.value }))}
@@ -137,7 +120,7 @@ export default function WebQuestionsPage() {
                   type='button'
                   onClick={() => void remove(item.id)}
                   disabled={busy}
-                  className='min-h-11 px-4 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+                  className='min-h-11 px-4 font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50'
                 >
                   一覧から外す
                 </button>
@@ -146,6 +129,6 @@ export default function WebQuestionsPage() {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   )
 }

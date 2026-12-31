@@ -65,7 +65,8 @@ const TermsOfService: React.FC = () => {
                 <h2 className="text-[22px] font-black leading-snug tracking-[-0.01em] scroll-mt-24">第4条（利用料金および支払方法）</h2>
               </div>
               <ol className="list-decimal list-outside pl-5 space-y-2 text-ink-soft">
-                <li>ユーザーは，本サービスの有料部分（Proプラン、Executiveプラン等）の対価として，当サービスが別途定め，本ウェブサイトに表示する利用料金を，当サービスが指定する方法により支払うものとします。</li>
+                <li>ユーザーは，本サービスの有料部分（Webプラン、Proプラン、Executiveプラン等）の対価として，当サービスが別途定め，本ウェブサイトに表示する利用料金を，当サービスが指定する方法により支払うものとします。</li>
+                <li>短い時間に利用が集中したときは，AIの回答を一時的に止めることがあります。時間がたつと自動で再開します。</li>
                 <li>ユーザーが利用料金の支払を遅滞した場合には，ユーザーは年14.6％の割合による遅延損害金を支払うものとします。</li>
               </ol>
             </section>

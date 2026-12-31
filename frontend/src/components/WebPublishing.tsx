@@ -1,36 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { usePlan } from '../hooks/usePlan'
+import AiPauseNotice from './AiPauseNotice'
+import ShareLink from './ShareLink'
+import Switch from './Switch'
+import { webDestinations, type WebDestination, type WebDestinationId } from './webDestinations'
 
-function publicLinks(origin: string, storeId: string) {
-  const encodedStoreId = encodeURIComponent(storeId)
-  const base = `${origin}/s/${encodedStoreId}`
-
-  const links = [
-    { label: '店舗ページ', url: base, html: `<a href="${base}">店舗ページ</a>` },
-    { label: '予約ページ', url: `${base}/book`, html: `<a href="${base}/book">予約ページ</a>` },
-    { label: 'チャット', url: `${base}/chat`, html: `<a href="${base}/chat">チャット</a>` },
-  ]
-
-  return links
+type Props = {
+  storeId: string
+  /** 右のプレビューに出すページ。公開していない間は null */
+  onPreview: (page: WebDestination | null) => void
 }
 
-export default function WebPublishing({ storeId }: { storeId: string }) {
-  return <Publishing key={storeId} storeId={storeId} />
+export default function WebPublishing(props: Props) {
+  return <Publishing key={props.storeId} {...props} />
 }
 
-function Publishing({ storeId }: { storeId: string }) {
+function Publishing({ storeId, onPreview }: Props) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [phone, setPhone] = useState<{ number: string; shown: boolean }>({ number: '', shown: false })
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [selected, setSelected] = useState<WebDestinationId>('home')
   const [error, setError] = useState('')
-  const links = publicLinks(window.location.origin, storeId)
+  const { hasWeb } = usePlan()
+  const destinations = webDestinations(storeId, hasWeb)
 
   const run = useCallback(async (task: () => Promise<void>) => {
     setBusy(true)
     setError('')
-    setNotice('')
     try {
       await task()
     } catch {
@@ -58,6 +57,8 @@ function Publishing({ storeId }: { storeId: string }) {
     if (error || !data) throw new Error('Store unavailable')
     setEnabled(data.web_enabled)
     window.dispatchEvent(new Event('web-store-updated'))
+    // 公開を待っていた Web プランの無料期間を始める。
+    if (data.web_enabled) void supabase.functions.invoke('manage-plan', { body: { action: 'published' } })
   }
 
   async function togglePhone() {
@@ -68,77 +69,89 @@ function Publishing({ storeId }: { storeId: string }) {
     setPhone({ ...phone, shown: data.web_phone_enabled === true })
   }
 
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      setNotice('コピーしました。')
-      setError('')
-    } catch {
-      setError('コピーできませんでした。ブラウザの設定をご確認ください。')
-    }
-  }
+  const page = enabled ? destinations.find((d) => d.id === selected) ?? destinations[0] : null
+  const pageId = page?.id ?? null
+  useEffect(() => {
+    onPreview(pageId ? webDestinations(storeId, true).find((d) => d.id === pageId) ?? null : null)
+  }, [onPreview, pageId, storeId])
 
-  const button = 'min-h-11 px-3 text-sm font-medium text-cyan-800 hover:bg-cyan-50 disabled:opacity-50'
   return (
-    <section className='space-y-5 py-6 text-slate-900'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <h2 className='text-lg font-semibold'>Web予約・チャットページ</h2>
-        {enabled === null
-          ? (
-            <button type='button' className={button} disabled={busy} onClick={() => void run(loadSettings)}>
-              {busy ? '読み込み中' : '再読み込み'}
-            </button>
-          )
-          : (
-            <button type='button' className={button} aria-pressed={enabled} disabled={busy} onClick={() => void run(toggle)}>
-              {enabled ? '公開中・非公開にする' : '非公開・公開する'}
-            </button>
-          )}
-      </div>
+    <div className='space-y-12'>
+      <section aria-labelledby='web-status' className='flex items-center justify-between gap-6'>
+        <div>
+          <h2 id='web-status' className='text-lg font-bold text-gray-900'>
+            {enabled === null ? '読み込み中' : enabled ? '公開しています' : '公開していません'}
+          </h2>
+          <p className='mt-1 text-sm leading-relaxed text-gray-600'>
+            {enabled ? 'リンクを開いた人は、LINEを使わずに予約できます。' : '公開すると、LINEを使わないお客様もWebから予約できます。'}
+          </p>
+        </div>
+        {enabled === null && !busy ? (
+          <button
+            type='button'
+            className='min-h-11 cursor-pointer px-3 text-sm font-bold text-primary-800'
+            onClick={() => void run(loadSettings)}
+          >
+            再読み込み
+          </button>
+        ) : (
+          <Switch
+            label='お客様の画面を公開する'
+            checked={enabled === true}
+            disabled={busy || enabled === null}
+            onChange={() => void run(toggle)}
+          />
+        )}
+      </section>
       {error && <p role='alert' className='text-sm text-red-700'>{error}</p>}
-      <p role='status' className='text-sm text-slate-700'>{busy ? '処理中です。' : notice}</p>
+      {enabled && <AiPauseNotice storeId={storeId} />}
       {enabled && (
-        <>
-          <ul className='divide-y divide-slate-200'>
-            {links.map((link) => (
-              <li key={link.url} className='flex flex-wrap items-center gap-2 py-2'>
-                <a
-                  href={link.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='min-w-0 flex-1 basis-48 break-all py-3 text-cyan-800 underline'
-                >
-                  {link.label}
-                  <span className='block text-xs text-slate-600'>{link.url}</span>
-                </a>
-                <button type='button' className={button} onClick={() => void copy(link.url)}>URLをコピー</button>
-                <button type='button' className={button} onClick={() => void copy(link.html)}>リンクタグをコピー</button>
-              </li>
-            ))}
-          </ul>
-          {phone.number
-            ? (
-              <label className='flex min-h-11 items-center gap-3 text-sm'>
-                <input
-                  type='checkbox'
-                  className='h-5 w-5'
-                  checked={phone.shown}
-                  disabled={busy}
-                  onChange={() => void run(togglePhone)}
-                />
-                <span>{`AIが答えられないとき、${phone.number} をお客様に案内する`}</span>
-              </label>
-            )
-            : (
-              <p className='text-sm text-slate-700'>
-                店舗の電話番号が登録されていません。登録すると、AIが答えられないときにお客様へ案内できます。
-              </p>
-            )}
-          <Link to='/web-questions' className='inline-flex min-h-11 items-center px-3 text-sm font-bold text-cyan-800 underline'>
-            答えられなかった質問を見る
-          </Link>
-        </>
+        <section aria-labelledby='web-link'>
+          <h2 id='web-link' className='mb-4 text-lg font-bold text-gray-900'>お客様に渡すリンク</h2>
+          <ShareLink destinations={destinations} selected={selected} onSelect={setSelected} />
+        </section>
       )}
-    </section>
+      {enabled && (
+        <section aria-labelledby='web-chat'>
+          <h2 id='web-chat' className='mb-4 text-lg font-bold text-gray-900'>AIチャット</h2>
+          {hasWeb ? (
+            <div className='divide-y divide-gray-200 border-y border-gray-200'>
+              <div className='flex items-center justify-between gap-6 py-3'>
+                <div>
+                  <p className='text-sm font-bold text-gray-900'>電話番号を案内する</p>
+                  <p className='text-sm text-gray-600'>
+                    {phone.number
+                      ? `AIが答えられないとき、${phone.number} をお客様に見せます。`
+                      : '電話番号が登録されていません。「LINE連携・設定」の基本情報で登録できます。'}
+                  </p>
+                </div>
+                {phone.number && (
+                  <Switch
+                    label='電話番号を案内する'
+                    checked={phone.shown}
+                    disabled={busy}
+                    onChange={() => void run(togglePhone)}
+                  />
+                )}
+              </div>
+              <Link to='/auto-responses?tab=questions' className='flex min-h-16 items-center justify-between gap-6 py-3 transition-colors hover:text-primary-800'>
+                <span>
+                  <span className='block text-sm font-bold'>AIが答えられなかった質問</span>
+                  <span className='block text-sm text-gray-600'>答えを足すと、次からAIが答えます。</span>
+                </span>
+                <ChevronRight size={20} aria-hidden className='shrink-0 text-gray-500' />
+              </Link>
+            </div>
+          ) : (
+            <p className='text-sm text-gray-600'>
+              お客様の質問にAIが答えるチャットは、Webプラン以上で使えます。
+              <Link to='/line-settings?tab=plan' className='ml-2 inline-flex min-h-11 items-center font-bold text-primary-800'>
+                プランを見る
+              </Link>
+            </p>
+          )}
+        </section>
+      )}
+    </div>
   )
 }

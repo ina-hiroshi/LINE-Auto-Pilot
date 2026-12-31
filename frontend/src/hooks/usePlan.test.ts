@@ -39,6 +39,20 @@ describe('usePlan', () => {
     expect(result.current.isPro).toBe(false)
   })
 
+  it('web プランは Web の機能だけを使える', async () => {
+    const { result } = setup('web')
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect([result.current.isPro, result.current.hasWeb]).toEqual([false, true])
+  })
+
+  it('pro は Web の機能も使え、free は使えない', async () => {
+    const pro = setup('pro')
+    await waitFor(() => expect(pro.result.current.hasWeb).toBe(true))
+    const free = setup('free')
+    await waitFor(() => expect(free.result.current.loading).toBe(false))
+    expect(free.result.current.hasWeb).toBe(false)
+  })
+
   it('プラン未設定は Pro ではない', async () => {
     const { result } = setup(null)
     await waitFor(() => expect(result.current.loading).toBe(false))

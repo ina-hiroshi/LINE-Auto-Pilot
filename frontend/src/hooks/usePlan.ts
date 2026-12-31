@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { isPaidPlan } from '../lib/planUtils'
+import { isPaidPlan, hasWebFeatures } from '../lib/planUtils'
 
 export function usePlan() {
   const [isPro, setIsPro] = useState(false)
+  const [hasWeb, setHasWeb] = useState(false)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
 
@@ -27,6 +28,7 @@ export function usePlan() {
         
         if (mounted) {
           setIsPro(!error && isPaidPlan(plan))
+          setHasWeb(!error && hasWebFeatures(plan))
         }
       } catch (error) {
         console.error('Error checking plan:', error)
@@ -48,7 +50,10 @@ export function usePlan() {
     let active = true
     const refreshPlan = async () => {
       const { data: plan, error } = await supabase.rpc('my_effective_plan')
-      if (active) setIsPro(!error && isPaidPlan(plan))
+      if (active) {
+        setIsPro(!error && isPaidPlan(plan))
+        setHasWeb(!error && hasWebFeatures(plan))
+      }
     }
     window.addEventListener('profile-updated', refreshPlan)
     window.addEventListener('focus', refreshPlan)
@@ -69,5 +74,5 @@ export function usePlan() {
     }
   }, [userId])
 
-  return { isPro, loading }
+  return { isPro, hasWeb, loading }
 }

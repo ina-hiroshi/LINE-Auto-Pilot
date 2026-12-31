@@ -87,15 +87,15 @@ const renderPage = () =>
 const lastWrite = (table: string) =>
   mock.ops.filter((o) => o.table === table && o.method !== 'select').at(-1)
 
-/** スタッフ・メニューは「メニュー・スタッフ登録」タブ配下にある */
+/** スタッフ・メニューは「メニュー・スタッフ」タブ配下にある */
 const openItemsTab = async () => {
-  const tab = await screen.findByRole('button', { name: /メニュー・スタッフ登録/ })
+  const tab = await screen.findByRole('button', { name: 'メニュー・スタッフ' })
   fireEvent.click(tab)
-  await screen.findByText('スタッフ管理')
+  await screen.findByRole('heading', { name: 'スタッフ' })
 }
 
-/** スタッフ/メニューの「+ 追加」ボタン（DOM順: 0=スタッフ, 1=メニュー） */
-const addButtons = () => screen.getAllByRole('button', { name: /\+ 追加/ })
+/** スタッフ/メニューの「追加」ボタン（DOM順: 0=スタッフ, 1=メニュー） */
+const addButtons = () => screen.getAllByRole('button', { name: /の追加$|を追加$/ })
 
 describe('予約設定', () => {
   describe('読み込み', () => {
