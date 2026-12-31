@@ -142,6 +142,7 @@ Deno.serve(async (req: Request) => {
   }
 })
 
+import { linkedWebReservation, notifyWebGuest } from '../web-booking/notice.ts'
 import type { SupabaseClientType, GoogleCalendarListResponse } from '../_shared/types.ts'
 
 async function processEvents(data: GoogleCalendarListResponse, supabase: SupabaseClientType, storeId: string, settingsId: string) {
@@ -157,13 +158,18 @@ async function processEvents(data: GoogleCalendarListResponse, supabase: Supabas
     // For now, we just upsert.
 
     if (event.status === 'cancelled') {
+      // 店がカレンダーから消した予定がWeb予約なら、お客様に知らせる。
+      const booked = event.id ? await linkedWebReservation(supabase, storeId, event.id) : null
       // Delete reservation
-      await supabase
+      const { error: deleteError } = await supabase
         .from('reservations')
         .delete()
         .eq('google_event_id', event.id)
         .eq('store_id', storeId)
       console.log(`Deleted reservation for event ${event.id}`)
+      if (booked && !deleteError) {
+        await notifyWebGuest(supabase, { store_id: storeId, line_user_id: booked.line_user_id, kind: 'cancelled', start: booked.start_time })
+      }
     } else {
       // Upsert reservation - check for undefined start/end times
       if (!event.start || !event.end) {

@@ -27,6 +27,7 @@ import { PaymentPointPrompt } from '../features/reservations/components/PaymentP
 import { PointsModal } from '../features/reservations/components/PointsModal'
 import { SalesSummaryTab } from '../features/sales/components/SalesSummaryTab'
 import { GoogleCalendarSyncConnect, GoogleCalendarSyncSelect } from '../features/reservations/components/GoogleCalendarSync'
+import { guestNotice } from '../features/reservations/guestNotice'
 import type { Customer, Reservation, GoogleCalendar, GoogleEvent } from '../features/reservations/types'
 
 
@@ -579,7 +580,7 @@ export default function Reservations() {
         }
       }
 
-      setToast({ message: '予約をキャンセルしました', type: 'success' })
+      setToast({ message: '予約をキャンセルしました' + guestNotice(data), type: data?.guest_notified === false ? 'error' : 'success' })
       setIsCancelModalOpen(false)
       fetchReservations()
       fetchGoogleEvents()
@@ -622,7 +623,7 @@ export default function Reservations() {
           return
         }
       }
-      setToast({ message: '予約を変更しました', type: 'success' })
+      setToast({ message: '予約を変更しました' + guestNotice(data), type: data?.guest_notified === false ? 'error' : 'success' })
       setIsModifyModalOpen(false)
       fetchReservations()
       fetchGoogleEvents()

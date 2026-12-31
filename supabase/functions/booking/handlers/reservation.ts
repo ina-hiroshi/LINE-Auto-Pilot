@@ -1,3 +1,4 @@
+import { isWebGuestId, notifyWebGuest } from '../../web-booking/notice.ts'
 import { issueLinkMessage } from './link.ts'
 import { requireOpenSlot } from './occupancy.ts'
 import type { SupabaseClientType } from '../../_shared/types.ts'
@@ -510,7 +511,7 @@ export async function handleCancelReservation(
 
   const { data: reservation, error: fetchError } = await supabaseClient
     .from('reservations')
-    .select('google_event_id, store_id, line_user_id')
+    .select('google_event_id, store_id, line_user_id, status, start_time')
     .eq('id', reservation_id)
     .single()
 
@@ -560,7 +561,17 @@ export async function handleCancelReservation(
     isManualRegistration,
   })
 
-  return new Response(JSON.stringify({ success: true, link_message }), {
+  // 店が受付中の予約を取り消したときだけ知らせる。お客様自身の取り消しは画面で伝える。
+  const guest_notified = isManualRegistration && reservation.status === 'confirmed'
+    ? await notifyWebGuest(supabaseClient, {
+      store_id: reservation.store_id,
+      line_user_id: reservation.line_user_id,
+      kind: 'cancelled',
+      start: reservation.start_time,
+    })
+    : null
+
+  return new Response(JSON.stringify({ success: true, link_message, guest_notified }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }
@@ -590,7 +601,7 @@ export async function handleUpdateReservation(
   const {
     reservation_id,
     store_id,
-    line_user_id,
+    line_user_id: requestedUserId,
     date,
     time,
     staff_id,
@@ -626,9 +637,12 @@ export async function handleUpdateReservation(
     if (oldReservation.store_id !== store_id) {
       throw new ClientVisibleError('この予約は操作できません', 403)
     }
-  } else if (oldReservation.line_user_id !== line_user_id) {
+  } else if (oldReservation.line_user_id !== requestedUserId) {
     throw new ClientVisibleError('自分の予約のみ変更できます', 403)
   }
+  // Web予約は、店が変更しても元のお客様の予約のままにする。
+  const storeEditsWebGuest = isManualRegistration && isWebGuestId(oldReservation.line_user_id)
+  const line_user_id = storeEditsWebGuest ? oldReservation.line_user_id : requestedUserId
 
   const storeSettings = await getStoreSettings(supabaseClient, store_id)
   if (isPastDate(date, time)) throw new ClientVisibleError('過去の日付は予約できません')
@@ -688,6 +702,16 @@ export async function handleUpdateReservation(
     preloadedGoogleClient: googleClient,
   })
 
+  // 登録の種類が「手動」に変わると、お客様のリンクから見えなくなる。
+  if (storeEditsWebGuest) {
+    const { error: typeError } = await supabaseClient
+      .from('reservations')
+      .update({ registration_type: 'web' })
+      .eq('id', newReservationId)
+      .eq('store_id', store_id)
+    if (typeError) console.error('Failed to keep web registration type:', typeError.message)
+  }
+
   // Web予約では新旧の切り替えを予約作成のトランザクション内で行う。
   if (!params.isWebGuest) {
     const { error: cancelError } = await supabaseClient
@@ -739,7 +763,11 @@ export async function handleUpdateReservation(
     isManualRegistration,
   })
 
-  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message }), {
+  const guest_notified = storeEditsWebGuest
+    ? await notifyWebGuest(supabaseClient, { store_id, line_user_id, kind: 'updated', start: startDateTime })
+    : null
+
+  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message, guest_notified }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }

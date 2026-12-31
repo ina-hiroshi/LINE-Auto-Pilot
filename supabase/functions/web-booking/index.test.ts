@@ -195,3 +195,13 @@ Deno.test('宛先を直すと新しい鍵を返し、新しい宛先に知らせ
     assertEquals(mails[0].to, ['new@example.com'])
     assertEquals(mails[0].text.includes('/book#t=' + next) && !mails[0].text.includes('/chat'), true)
   }))
+
+Deno.test('お客様が自分で取り消したときは、メールを送らない', () =>
+  booking(async ({ db, mails }) => {
+    const from = db.client.from
+    const row = { id: reservation, store_id: store, line_user_id: 'MANUAL_WEB_' + guestId, google_event_id: null, status: 'confirmed', start_time: new Date(Date.now() + 86400000).toISOString() }
+    db.client.from = (table: string) => table === 'reservations' ? createFakeSupabase(() => ({ data: row, error: null })).client.from(table) : from(table)
+    const result = await handleWebBooking(post({ action: 'cancel', token, reservation_id: reservation }), db.client)
+    assertEquals(await result.json(), { success: true, reservation_id: reservation })
+    assertEquals(mails.length, 0)
+  }))

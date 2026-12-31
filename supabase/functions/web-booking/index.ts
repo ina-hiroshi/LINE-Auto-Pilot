@@ -84,14 +84,7 @@ async function processRequest(db: SupabaseClientType, input: Record<string, unkn
   const identity = { store_id: storeId, line_user_id: guest?.userId, isManualRegistration: false, isWebGuest: true }
   if (action === 'cancel') {
     await handleCancelReservation(db, { ...identity, reservation_id }, {})
-    const when = new Date(previous!.start_time).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })
-    const email_sent = await mailGuest(
-      db,
-      guest!,
-      '予約を取り消しました',
-      [store.name, when, '予約を取り消しました。'].join('\n'),
-    )
-    return { success: true, reservation_id, email_sent }
+    return { success: true, reservation_id }
   }
   if (action !== 'info' && action !== 'slots' && action !== 'create' && action !== 'update') throw badRequest()
   const resources = await (await handleGetBookingResources(db, { store_id: storeId }, {})).json()

@@ -87,7 +87,7 @@ export default function WebStoreBooking({ store, menus, staff }: PageProps) {
     setError('')
     setNotice('')
     try {
-      const result = await request<{ success: boolean; email_sent: boolean; token?: string; email?: string }>(
+      const result = await request<{ success: boolean; email_sent?: boolean; token?: string; email?: string }>(
         store.id,
         cancelId ? 'cancel' : editing ? 'update' : 'create',
         cancelId ? { token, reservation_id: cancelId } : {
@@ -105,9 +105,11 @@ export default function WebStoreBooking({ store, menus, staff }: PageProps) {
       const message = cancelId ? '予約を取り消しました。' : editing ? '予約を変更しました。' : '予約を受け付けました。'
       setNotice(
         message +
-          (result.email_sent
-            ? '確認メールを送りました。届かないときは、返信先を直してください。'
-            : '確認メールを送信できませんでした。'),
+          (cancelId
+            ? ''
+            : result.email_sent
+              ? '確認メールを送りました。届かないときは、返信先を直してください。'
+              : '確認メールを送信できませんでした。'),
       )
       setRevision((previous) => previous + 1)
     } catch (error) {
