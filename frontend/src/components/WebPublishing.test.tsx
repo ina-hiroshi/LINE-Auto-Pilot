@@ -104,3 +104,20 @@ it('Freeプランでは予約ページだけを案内し、チャットはプラ
   expect(screen.getByRole('link', { name: 'プランを見る' })).toHaveAttribute('href', '/line-settings?tab=plan')
   plan = 'web'
 })
+
+it('公開済みなのに無料期間が始まっていなければ、合図を送り直す', async () => {
+  mock = createSupabaseMock({
+    user: { id: 'u1' },
+    rpc: (name) => ({ data: name === 'my_effective_plan' ? 'web' : [], error: null }),
+    handler: (op) => ({
+      data: op.table === 'profiles' ? { plan: 'web', trial_connection_deadline: '2027-01-14T00:00:00Z' } : { web_enabled: true },
+      error: null,
+    }),
+  })
+  render(
+    <MemoryRouter>
+      <WebPublishing storeId='store-1' onPreview={onPreview} />
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(mock.invocations).toEqual([{ name: 'manage-plan', body: { action: 'published' } }]))
+})

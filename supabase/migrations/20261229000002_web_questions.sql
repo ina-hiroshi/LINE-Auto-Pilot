@@ -27,7 +27,7 @@ begin
   begin
     cleaned := regexp_replace(cleaned, E'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g');
     cleaned := regexp_replace(cleaned, E'[\\s\u0001-\u001F\u007F-\u009F\u2028\u2029\u3000]+', ' ', 'g');
-    cleaned := btrim(regexp_replace(cleaned, '(質問|回答) ?[：:] ?', '\1 ', 'g'));
+    cleaned := btrim(regexp_replace(cleaned, '(質問|回答)[ ：:︰﹕∶꞉ː˸]*[：:︰﹕∶꞉ː˸][ ：:︰﹕∶꞉ː˸]*', '\1 ', 'g'));
     IF cleaned = '' THEN
       return;
     END IF;

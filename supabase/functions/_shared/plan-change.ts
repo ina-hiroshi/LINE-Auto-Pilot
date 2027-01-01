@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Stripe } from './stripe-client.ts'
-import { buildStartTrialUpdate, isWaitingForConnection } from './connection-trial.ts'
+import { buildStartTrialUpdate, connectionDeadline, isWaitingForConnection } from './connection-trial.ts'
 import { ClientVisibleError } from './error-utils.ts'
 import { planForPrice } from './plan-utils.ts'
 import { isTrialReady } from './trial-ready.ts'
@@ -12,6 +12,13 @@ export type PlanPrices = { web: string[]; pro: string[] }
 /** 契約が続いていて、新しく申し込むと二重の契約になる状態か */
 export function hasLiveSubscription(profile: { subscription_id?: string | null; subscription_status?: string | null } | null): boolean {
   return Boolean(profile?.subscription_id) && ['active', 'trialing', 'past_due'].includes(profile?.subscription_status ?? '')
+}
+
+/** 本人が解約を予約した契約か。待つ期限として入れた解約の日時は含めない。 */
+function isEndingByCustomer(subscription: Subscription): boolean {
+  if (subscription.cancel_at_period_end) return true
+  if (subscription.cancel_at == null) return false
+  return subscription.trial_start == null || subscription.cancel_at !== connectionDeadline(subscription.trial_start)
 }
 
 /** 無料期間の開始を待っている契約で、条件がそろっていれば数え始める。そろっていなければ何もしない。 */
@@ -26,7 +33,12 @@ export async function startTrialIfReady(
   if (!isWaitingForConnection(subscription)) return subscription
   const plan = planForPrice(subscription.items.data[0].price.id, webPriceIds)
   if (!(await isTrialReady(db, ownerId, plan))) return subscription
-  return await subscriptions.update(subscription.id, buildStartTrialUpdate(nowSec))
+  // Stripe の通知は遅れて届くことがあるので、いまの契約で確かめ直す。
+  const latest = await subscriptions.retrieve(subscription.id)
+  if (!isWaitingForConnection(latest) || latest.status !== 'trialing' || isEndingByCustomer(latest)) return subscription
+  return await subscriptions.update(subscription.id, buildStartTrialUpdate(nowSec), {
+    idempotencyKey: `start-trial-${subscription.id}`,
+  })
 }
 
 /** いまの契約の価格を替える。無料期間は引き継ぎ、支払い中の差額は日割りで次回の請求に入れる。 */

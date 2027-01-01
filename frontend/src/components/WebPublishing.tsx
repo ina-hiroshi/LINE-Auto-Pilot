@@ -14,6 +14,8 @@ type Props = {
   onPreview: (page: WebDestination | null) => void
 }
 
+const startTrial = () => supabase.functions.invoke('manage-plan', { body: { action: 'published' } })
+
 export default function WebPublishing(props: Props) {
   return <Publishing key={props.storeId} {...props} />
 }
@@ -51,6 +53,17 @@ function Publishing({ storeId, onPreview }: Props) {
     void run(loadSettings)
   }, [run, loadSettings])
 
+  // 公開のときの合図が届かず、無料期間が始まっていなければ送り直す。
+  useEffect(() => {
+    if (!enabled) return
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data } = await supabase.from('profiles').select('plan,trial_connection_deadline').eq('id', user.id).maybeSingle()
+      if (data?.plan === 'web' && data.trial_connection_deadline) await startTrial()
+    })()
+  }, [enabled])
+
   async function toggle() {
     const { data, error } = await supabase.from('stores')
       .update({ web_enabled: !enabled }).eq('id', storeId).select('web_enabled').single()
@@ -58,7 +71,7 @@ function Publishing({ storeId, onPreview }: Props) {
     setEnabled(data.web_enabled)
     window.dispatchEvent(new Event('web-store-updated'))
     // 公開を待っていた Web プランの無料期間を始める。
-    if (data.web_enabled) void supabase.functions.invoke('manage-plan', { body: { action: 'published' } })
+    if (data.web_enabled) void startTrial()
   }
 
   async function togglePhone() {

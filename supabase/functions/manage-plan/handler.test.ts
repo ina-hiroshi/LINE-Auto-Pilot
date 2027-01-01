@@ -11,7 +11,7 @@ function setup(profile: unknown, open = true) {
   // deno-lint-ignore no-explicit-any
   const api: any = {
     retrieve: (id: string) =>
-      Promise.resolve({ id, metadata: { waiting_for_connection: 'true' }, items: { data: [{ id: 'si_1', price: { id: 'price_web' } }] } }),
+      Promise.resolve({ id, status: 'trialing', metadata: { waiting_for_connection: 'true' }, items: { data: [{ id: 'si_1', price: { id: 'price_web' } }] } }),
     update: (...args: unknown[]) => {
       updates.push(args)
       return Promise.resolve({ id: 'sub_1' })
