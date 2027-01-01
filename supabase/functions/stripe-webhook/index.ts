@@ -2,13 +2,12 @@
 import { createClient } from '@supabase/supabase-js'
 import { stripe, Stripe } from '../_shared/stripe-client.ts'
 import {
-  connectionDeadline,
   hasStartedTrial,
   isWaitingForConnection,
   needsConnectionDeadline,
   WAITING_KEY,
 } from '../_shared/connection-trial.ts'
-import { startTrialIfReady } from '../_shared/plan-change.ts'
+import { keepConnectionDeadline, startTrialIfReady } from '../_shared/plan-change.ts'
 import { planForPrice } from '../_shared/plan-utils.ts'
 import { parseAllowedPriceIds } from '../_shared/stripe-price-guard.ts'
 
@@ -303,19 +302,14 @@ Deno.serve(async (req: Request) => {
           if (typeof subscriptionId === 'string') {
             console.log('Fetching subscription details...');
             subscription = await stripe.subscriptions.retrieve(subscriptionId);
-            if (needsConnectionDeadline(subscription) && subscription.trial_start != null) {
-              // 契約 ID を保存する前に連携や公開が済むと、その処理では試用を付け替えられない。
-              // ここで確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
-              const deadline = connectionDeadline(subscription.trial_start)
-              if (userId) {
-                subscription = (await startTrialIfReady(
-                  stripe.subscriptions, supabase, userId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
-                )).subscription
-              }
-              if (needsConnectionDeadline(subscription)) {
-                subscription = await stripe.subscriptions.update(subscriptionId, { cancel_at: deadline })
-              }
+            // 契約 ID を保存する前に連携や公開が済むと、その処理では試用を付け替えられない。
+            // ここで確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
+            if (userId && needsConnectionDeadline(subscription)) {
+              subscription = (await startTrialIfReady(
+                stripe.subscriptions, supabase, userId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
+              )).subscription
             }
+            subscription = await keepConnectionDeadline(stripe.subscriptions, subscription)
           }
 
           if (userId && subscription) {
@@ -423,9 +417,10 @@ Deno.serve(async (req: Request) => {
         if (ownerId && plan !== 'free') {
           if (plan === 'pro') await grantMonitorBenefit(supabase, ownerId)
           // プランを替えると待つ条件（公開か LINE 連携か）も替わるので、ここで確かめる。
-          await startTrialIfReady(
+          const { subscription: latest } = await startTrialIfReady(
             stripe.subscriptions, supabase, ownerId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
           )
+          await keepConnectionDeadline(stripe.subscriptions, latest)
         }
         break;
       }

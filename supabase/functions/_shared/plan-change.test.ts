@@ -2,7 +2,7 @@ import { assertEquals, assertRejects } from 'jsr:@std/assert@^1.0.0'
 import { createFakeSupabase } from '../booking/handlers/testSupabase.ts'
 import { ClientVisibleError } from './error-utils.ts'
 import { needsConnectionDeadline } from './connection-trial.ts'
-import { changePlan, hasLiveSubscription, startTrialIfReady } from './plan-change.ts'
+import { changePlan, hasLiveSubscription, keepConnectionDeadline, startTrialIfReady } from './plan-change.ts'
 
 const now = Date.parse('2026-12-31T00:00:00Z') / 1000
 const prices = { web: ['price_web'], pro: ['price_pro', 'price_pro_old'] }
@@ -73,6 +73,19 @@ Deno.test('通知が古いときや、本人が解約を予約したときは、
     assertEquals([updates.length, result.started], starts ? [1, true] : [0, false])
     // 古い契約を返すと、呼び出し側が本人の解約予約を上書きする。
     if (!starts) assertEquals([result.subscription, needsConnectionDeadline(result.subscription)], [{ ...sub, ...latest }, false])
+  }
+})
+
+Deno.test('待っている契約の期限が消えたら入れ直し、ほかの契約には触らない', async () => {
+  // deno-lint-ignore no-explicit-any
+  const sub: any = { id: 'sub_1', status: 'trialing', trial_start: now, cancel_at: null, metadata: { waiting_for_connection: 'true' }, ...item('price_web') }
+  for (const [event, latest, sets] of [
+    [{}, {}, true], [{}, { cancel_at_period_end: true }, false], [{}, { metadata: { waiting_for_connection: 'false', trial_started_at: 'x' } }, false],
+    [{ cancel_at: now + 14 * 86400 }, {}, false], [{ status: 'active' }, {}, false], [{ metadata: {} }, {}, false],
+  ] as const) {
+    const { api, updates } = fake({ ...sub, ...latest })
+    await keepConnectionDeadline(api, { ...sub, ...event })
+    assertEquals(updates, sets ? [['sub_1', { cancel_at: now + 14 * 86400 }]] : [])
   }
 })
 

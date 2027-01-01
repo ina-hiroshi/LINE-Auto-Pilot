@@ -5,7 +5,7 @@ import { stripe } from '../_shared/stripe-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { isAllowedPriceId, parseAllowedPriceIds } from '../_shared/stripe-price-guard.ts'
-import { buildWaitingSubscriptionData } from '../_shared/connection-trial.ts'
+import { buildWaitingSubscriptionData, waitingCheckoutText } from '../_shared/connection-trial.ts'
 import { hasLiveSubscription } from '../_shared/plan-change.ts'
 import { planForPrice } from '../_shared/plan-utils.ts'
 import { isTrialReady } from '../_shared/trial-ready.ts'
@@ -135,6 +135,8 @@ Deno.serve(async (req: Request) => {
       trial_settings?: { end_behavior: { missing_payment_method: 'cancel' } }
     } = {}
 
+    let customText: ReturnType<typeof waitingCheckoutText> | undefined
+
     console.log(`Trial check: hasUsedTrial=${hasUsedTrial}, IS_PRE_RELEASE_MODE=${IS_PRE_RELEASE_MODE}, TRIAL_DAYS=${TRIAL_DAYS}`)
 
     if (!hasUsedTrial) {
@@ -149,6 +151,7 @@ Deno.serve(async (req: Request) => {
         console.log(`Trial period set: ${TRIAL_DAYS} days`)
       } else {
         subscriptionData = buildWaitingSubscriptionData(Math.floor(Date.now() / 1000))
+        customText = waitingCheckoutText(planForPrice(price_id, webPriceIds))
       }
     } else {
       console.log('Trial period not applied: user has already used trial')
@@ -171,6 +174,7 @@ Deno.serve(async (req: Request) => {
         success_url: stripeSuccessUrl(returnUrl, 'session_id', '{CHECKOUT_SESSION_ID}'),
         cancel_url: returnUrl,
         subscription_data: Object.keys(subscriptionData).length > 0 ? subscriptionData : undefined,
+        custom_text: customText,
       })
       console.log(`Checkout session created: ${session.id}`)
     } catch (checkoutError: unknown) {
@@ -210,6 +214,7 @@ Deno.serve(async (req: Request) => {
           success_url: stripeSuccessUrl(returnUrl, 'session_id', '{CHECKOUT_SESSION_ID}'),
           cancel_url: returnUrl,
           subscription_data: Object.keys(subscriptionData).length > 0 ? subscriptionData : undefined,
+        custom_text: customText,
         })
       } else {
         // Re-throw if it's not a customer-related error

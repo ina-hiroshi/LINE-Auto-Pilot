@@ -22,6 +22,12 @@ export function buildWaitingSubscriptionData(nowSec: number) {
   } as const
 }
 
+/** 決済画面の説明。Stripe は「14日間無料」とだけ表示するので、無料期間の数え方を補う。 */
+export function waitingCheckoutText(plan: 'web' | 'pro') {
+  const [start, condition] = plan === 'web' ? ['予約ページを公開した', '公開しない'] : ['LINE公式アカウントと連携した', '連携しない']
+  return { submit: { message: `${start}日から${TRIAL_DAYS_AFTER_CONNECT}日間無料です。お申し込みから${CONNECTION_WAIT_DAYS}日以内に${condition}場合は、料金をいただかずに解約されます。` } }
+}
+
 export function connectionDeadline(trialStartSec: number): number {
   return trialStartSec + CONNECTION_WAIT_DAYS * SECONDS_PER_DAY
 }

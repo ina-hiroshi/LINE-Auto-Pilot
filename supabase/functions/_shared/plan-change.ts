@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Stripe } from './stripe-client.ts'
-import { buildStartTrialUpdate, connectionDeadline, isWaitingForConnection } from './connection-trial.ts'
+import { buildStartTrialUpdate, connectionDeadline, isWaitingForConnection, needsConnectionDeadline } from './connection-trial.ts'
 import { ClientVisibleError } from './error-utils.ts'
 import { planForPrice } from './plan-utils.ts'
 import { isTrialReady } from './trial-ready.ts'
@@ -42,6 +42,14 @@ export async function startTrialIfReady(
     idempotencyKey: `start-trial-${subscription.id}`,
   })
   return { subscription: updated, started: true }
+}
+
+/** 連携や公開を待つ契約に、料金なしで解約する期限を入れる。本人が解約の予約を取り消すと期限も消えるので、そのときも入れ直す。 */
+export async function keepConnectionDeadline(subscriptions: Subscriptions, subscription: Subscription): Promise<Subscription> {
+  if (!needsConnectionDeadline(subscription)) return subscription
+  const latest = await subscriptions.retrieve(subscription.id)
+  if (!needsConnectionDeadline(latest) || latest.trial_start == null) return latest
+  return await subscriptions.update(latest.id, { cancel_at: connectionDeadline(latest.trial_start) })
 }
 
 /** いまの契約の価格を替える。無料期間は引き継ぎ、支払い中の差額は日割りで次回の請求に入れる。 */
