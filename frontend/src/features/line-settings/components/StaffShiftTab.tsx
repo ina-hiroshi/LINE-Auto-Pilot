@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { getJstDayOfWeek } from '../../../lib/jstDate'
-import { Calendar as CalendarIcon, Clock, User, Plus, Copy, Trash2 } from 'lucide-react'
+import { User, Plus, Copy, Trash2 } from 'lucide-react'
 import { StaffScheduleModal } from './StaffScheduleModal'
 import type { BusinessHours } from '../types'
 
@@ -524,7 +524,7 @@ export function StaffShiftTab({ storeId, staffList, onToast, onDataChange }: Sta
         <div className="text-center py-12 text-gray-500">
           <User size={48} className="mx-auto mb-3 opacity-30" />
           <p className="font-medium">スタッフが登録されていません</p>
-          <p className="text-sm mt-2">「メニュー・スタッフ登録」タブでスタッフを登録してください</p>
+          <p className="text-sm mt-2">「メニュー・スタッフ」タブでスタッフを登録してください</p>
         </div>
       ) : (
         <>
@@ -548,21 +548,20 @@ export function StaffShiftTab({ storeId, staffList, onToast, onDataChange }: Sta
           {/* Basic Work Patterns */}
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <Clock className="w-5 h-5 text-primary-600" />
-              <h3 className="text-lg font-bold text-gray-800">基本シフト設定</h3>
+              <h3 className="text-lg font-bold text-gray-900">基本シフト設定</h3>
             </div>
             <p className="text-sm text-gray-600 mb-6">
               各曜日の定期的な勤務時間を設定します。出勤をONにするとデフォルトで営業時間が入ります。
             </p>
             
-            <div className="space-y-3">
+            <div className="divide-y divide-gray-200 border-y border-gray-200">
               {WEEKDAYS.map((day, index) => {
                 const pattern = workPatterns.find(p => p.day_of_week === index)
                 const isActive = pattern?.is_active || false
                 const slots = pattern?.slots || []
 
                 return (
-                  <div key={index} className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                  <div key={index} data-day={index} className="py-4">
                     <div className="flex flex-col sm:flex-row sm:items-start gap-3">
                       {/* Day Label & Toggle */}
                       <div className="flex items-center justify-between sm:w-24 sm:flex-col sm:items-start sm:gap-2">
@@ -589,14 +588,14 @@ export function StaffShiftTab({ storeId, staffList, onToast, onDataChange }: Sta
                                   type="time"
                                   value={slot.start}
                                   onChange={(e) => handleStaffTimeChange(index, slotIndex, 'start', e.target.value)}
-                                  className="border rounded px-2 py-1 text-xs w-24"
+                                  className="h-10 w-28 rounded-lg border border-gray-300 bg-white px-2 text-sm"
                                 />
                                 <span className="text-gray-400 text-xs">～</span>
                                 <input
                                   type="time"
                                   value={slot.end}
                                   onChange={(e) => handleStaffTimeChange(index, slotIndex, 'end', e.target.value)}
-                                  className="border rounded px-2 py-1 text-xs w-24"
+                                  className="h-10 w-28 rounded-lg border border-gray-300 bg-white px-2 text-sm"
                                 />
                                 <button
                                   type="button"
@@ -643,14 +642,13 @@ export function StaffShiftTab({ storeId, staffList, onToast, onDataChange }: Sta
           {/* Staff Calendar */}
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <CalendarIcon className="w-5 h-5 text-primary-600" />
-              <h3 className="text-lg font-bold text-gray-800">シフトカレンダー</h3>
+              <h3 className="text-lg font-bold text-gray-900">シフトカレンダー</h3>
             </div>
             <p className="text-sm text-gray-600 mb-4">
               特定日の欠勤や勤務時間の変更を設定します。グレーは店舗定休日です。
             </p>
             
-            <div className="bg-white rounded-lg border p-4">
+            <div>
               <div className="flex items-center justify-between mb-4">
                 <button
                   type="button"
@@ -666,7 +664,7 @@ export function StaffShiftTab({ storeId, staffList, onToast, onDataChange }: Sta
                 >
                   ◀
                 </button>
-                <h4 className="text-lg font-bold text-gray-800">
+                <h4 className="text-lg font-bold text-gray-900">
                   {currentYear}年 {currentMonth + 1}月
                 </h4>
                 <button

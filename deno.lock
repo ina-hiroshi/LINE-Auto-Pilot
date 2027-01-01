@@ -12,7 +12,8 @@
     "jsr:@std/media-types@^1.1.0": "1.1.0",
     "jsr:@std/net@^1.0.6": "1.0.6",
     "jsr:@std/path@^1.1.4": "1.1.4",
-    "jsr:@std/streams@^1.0.16": "1.0.16"
+    "jsr:@std/streams@^1.0.16": "1.0.16",
+    "jsr:@supabase/supabase-js@2": "2.117.2"
   },
   "jsr": {
     "@std/assert@1.0.19": {
@@ -67,6 +68,9 @@
     },
     "@std/streams@1.0.16": {
       "integrity": "85030627befb1767c60d4f65cb30fa2f94af1d6ee6e5b2515b76157a542e89c4"
+    },
+    "@supabase/supabase-js@2.117.2": {
+      "integrity": "25d69a2a93810fc5a396d40bc55b5a948ed0a44c5a7ed8e2da793c09240e77f1"
     }
   },
   "redirects": {

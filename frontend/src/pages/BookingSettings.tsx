@@ -36,7 +36,7 @@ export default function BookingSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [storeId, setStoreId] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<BookingPageTabId>('basic')
+  const [activeTab, setActiveTab] = useState<BookingPageTabId>('share')
   const tutorial = usePageTutorial('booking-settings', { ready: !loading, tab: activeTab, setTab: setActiveTab })
   const [bookingSettings, setBookingSettings] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS)
   const [staffList, setStaffList] = useState<Staff[]>([])
@@ -412,7 +412,7 @@ export default function BookingSettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="min-w-0 flex-1 basis-56">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1 whitespace-nowrap">予約ページ</h1>
-              <p className="text-sm text-gray-500">営業時間、メニュー、スタッフなどの予約受付設定を行います。</p>
+              <p className="text-sm text-gray-500">お客様が予約する画面を整えて、公開します。</p>
             </div>
             <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
               <TutorialButton tutorial={tutorial} />

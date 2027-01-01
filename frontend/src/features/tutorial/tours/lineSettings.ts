@@ -31,7 +31,7 @@ export const lineSettingsTour: Tour<LineSettingsTab> = {
       target: 'line-settings.tab-plan',
       tab: 'plan',
       title: 'プランの確認と変更',
-      body: '現在のプランの確認、Pro プランへの切り替え、お支払い情報の管理はここで行います。',
+      body: '現在のプランの確認、プランの切り替え、お支払い情報の管理はここで行います。',
       placement: 'bottom',
     },
     {

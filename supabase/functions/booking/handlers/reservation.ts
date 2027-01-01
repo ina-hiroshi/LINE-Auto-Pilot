@@ -1,4 +1,6 @@
+import { isWebGuestId, notifyWebGuest } from '../../web-booking/notice.ts'
 import { issueLinkMessage } from './link.ts'
+import { requireOpenSlot } from './occupancy.ts'
 import type { SupabaseClientType } from '../../_shared/types.ts'
 import { ClientVisibleError, toErrorMessage } from '../../_shared/error-utils.ts'
 import type { CorsHeaders } from './types.ts'
@@ -8,19 +10,11 @@ import {
   isValidTime,
   isPastDate,
   isWithinMaxBookingDays,
-  isOverlapping,
-  isExcludedGoogleEventForModify,
   loadModifyExcludeContext,
-  type ModifyExcludeContext,
   getStoreSettings,
-  getWorkingStaffForTimeSlot,
-  extractStaffFromGoogleEvent,
-  analyzeGoogleEventsForStaff,
-  type StaffInfo,
 } from './utils.ts'
 import {
   getGoogleCalendarClient,
-  listGoogleEvents,
   createGoogleEvent,
   deleteGoogleEvent,
 } from './google-calendar.ts'
@@ -88,6 +82,7 @@ type CreateReservationWithCapacityCheckParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
   quoted_amount?: number | null
   excludeReservationId?: string
   preloadedGoogleClient?: GoogleClientType
@@ -120,8 +115,8 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     isManualRegistration,
   )
 
-  const lineAccountId = await fetchFirstLineAccountId(supabaseClient, store_id)
-  if (!lineAccountId && !isManualRegistration) {
+  const lineAccountId = params.isWebGuest ? null : await fetchFirstLineAccountId(supabaseClient, store_id)
+  if (!lineAccountId && !isManualRegistration && !params.isWebGuest) {
     throw new ClientVisibleError('この店舗に LINE アカウントが登録されていません')
   }
 
@@ -158,196 +153,18 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     ? preloadedGoogleClient
     : await getGoogleCalendarClient(supabaseClient, store_id)
 
-  let modifyExclude: ModifyExcludeContext | undefined
-  if (excludeReservationId) {
-    modifyExclude = await loadModifyExcludeContext(supabaseClient, store_id, excludeReservationId)
-  }
-
-  if (staff_id) {
-    const capacityLimit = 1
-
-    let overlapQuery = supabaseClient
-      .from('reservations')
-      .select('id')
-      .eq('store_id', store_id)
-      .eq('staff_id', staff_id)
-      .neq('status', 'cancelled')
-      .neq('status', 'temporary')
-      .lt('start_time', endDateTime.toISOString())
-      .gt('end_time', startDateTime.toISOString())
-
-    if (excludeReservationId) {
-      overlapQuery = overlapQuery.neq('id', excludeReservationId)
-    }
-
-    const { data: overlapReservations, error: overlapError } = await overlapQuery
-    if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-    const { data: conflictingHolds } = await supabaseClient
-      .from('temporary_holds')
-      .select('id, line_user_id')
-      .eq('store_id', store_id)
-      .eq('staff_id', staff_id)
-      .gt('expires_at', new Date().toISOString())
-      .lt('start_time', endDateTime.toISOString())
-      .gt('end_time', startDateTime.toISOString())
-
-    const otherUsersHold = (conflictingHolds || []).filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-
-    let googleConflictCount = 0
-    if (googleClient) {
-      const { data: staffInfo } = await supabaseClient
-        .from('staff_members')
-        .select('id, name')
-        .eq('id', staff_id)
-        .maybeSingle()
-
-      if (staffInfo) {
-        const googleEvents = await listGoogleEvents(googleClient, startDateTime.toISOString(), endDateTime.toISOString())
-        const staffGoogleEvents = googleEvents.filter((e: { id?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; summary?: string; description?: string }) => {
-          if (!e.start?.dateTime || !e.end?.dateTime) return false
-          if (isExcludedGoogleEventForModify(e, line_user_id, modifyExclude)) return false
-          const eventStart = new Date(e.start.dateTime)
-          const eventEnd = new Date(e.end.dateTime)
-          if (!isOverlapping(startDateTime, endDateTime, eventStart, eventEnd)) return false
-
-          const foundStaff = extractStaffFromGoogleEvent(e, [staffInfo])
-          return foundStaff !== null
-        })
-        googleConflictCount = staffGoogleEvents.length
-      }
-    }
-
-    if ((overlapReservations?.length ?? 0) + otherUsersHold.length + googleConflictCount >= capacityLimit) {
-      throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-    }
-  } else {
-    const { data: activeStaffMembers } = await supabaseClient
-      .from('staff_members')
-      .select('id')
-      .eq('store_id', store_id)
-      .eq('is_active', true)
-      .limit(1)
-
-    const hasNoStaffRegistered = !activeStaffMembers || activeStaffMembers.length === 0
-    const useStoreCapacityUnassigned =
-      hasNoStaffRegistered || storeSettings.booking_enable_staff !== true
-
-    if (useStoreCapacityUnassigned) {
-      // スタッフ未登録、またはスタッフ指名OFF: create_reservation_atomic と同じ店舗枠 (capacity_per_slot)
-      const capacityLimit = storeSettings?.capacity_per_slot ?? 10
-
-      let overlapQuery = supabaseClient
-        .from('reservations')
-        .select('id')
-        .eq('store_id', store_id)
-        .is('staff_id', null)
-        .neq('status', 'cancelled')
-        .neq('status', 'temporary')
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      if (excludeReservationId) {
-        overlapQuery = overlapQuery.neq('id', excludeReservationId)
-      }
-
-      const { data: overlapReservations, error: overlapError } = await overlapQuery
-      if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-      const { data: conflictingHolds } = await supabaseClient
-        .from('temporary_holds')
-        .select('id, line_user_id')
-        .eq('store_id', store_id)
-        .is('staff_id', null)
-        .gt('expires_at', new Date().toISOString())
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      const otherUsersHold = (conflictingHolds || []).filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-
-      if ((overlapReservations?.length ?? 0) + otherUsersHold.length >= capacityLimit) {
-        throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-      }
-    } else {
-      const workingStaff = await getWorkingStaffForTimeSlot(
-        supabaseClient,
-        store_id,
-        date,
-        startDateTime,
-        endDateTime
-      )
-
-      if (workingStaff.length === 0) {
-        throw new ClientVisibleError('この時間帯に対応可能なスタッフがいません')
-      }
-
-      let overlapQuery = supabaseClient
-        .from('reservations')
-        .select('staff_id')
-        .eq('store_id', store_id)
-        .neq('status', 'cancelled')
-        .neq('status', 'temporary')
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      if (excludeReservationId) {
-        overlapQuery = overlapQuery.neq('id', excludeReservationId)
-      }
-
-      const { data: overlapReservations, error: overlapError } = await overlapQuery
-      if (overlapError) throw new ClientVisibleError(toErrorMessage(overlapError))
-
-      const internalBookedStaffIds = (overlapReservations || [])
-        .map((r: { staff_id?: string }) => r.staff_id)
-        .filter(Boolean) as string[]
-
-      const { data: conflictingHolds } = await supabaseClient
-        .from('temporary_holds')
-        .select('staff_id, line_user_id')
-        .eq('store_id', store_id)
-        .gt('expires_at', new Date().toISOString())
-        .lt('start_time', endDateTime.toISOString())
-        .gt('end_time', startDateTime.toISOString())
-
-      const holdBookedStaffIds = (conflictingHolds || [])
-        .filter((h: { line_user_id?: string }) => h.line_user_id !== line_user_id)
-        .map((h: { staff_id?: string }) => h.staff_id)
-        .filter(Boolean) as string[]
-
-      const { data: staffList } = await supabaseClient
-        .from('staff_members')
-        .select('id, name')
-        .eq('store_id', store_id)
-        .eq('is_active', true)
-
-      let googleBookedStaffIds: string[] = []
-      let unknownEventCount = 0
-
-      if (googleClient && staffList) {
-        const googleEvents = (await listGoogleEvents(googleClient, startDateTime.toISOString(), endDateTime.toISOString()))
-          .filter((e: { id?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; summary?: string; description?: string }) => {
-            return !isExcludedGoogleEventForModify(e, line_user_id, modifyExclude)
-          })
-
-        const { identifiedStaffIds, unknownEventCount: unknown } = analyzeGoogleEventsForStaff(
-          googleEvents,
-          staffList as StaffInfo[],
-          startDateTime,
-          endDateTime
-        )
-        googleBookedStaffIds = identifiedStaffIds
-        unknownEventCount = unknown
-      }
-
-      const bookedStaffSet = new Set([...internalBookedStaffIds, ...holdBookedStaffIds, ...googleBookedStaffIds])
-      const availableStaffCount = workingStaff.length - bookedStaffSet.size - unknownEventCount
-
-      if (availableStaffCount <= 0) {
-        throw new ClientVisibleError('この時間帯の予約枠が埋まっています')
-      }
-    }
-  }
-
+  // 変更できる予約かを確かめる（取り消し済みや他店のものなら例外になる）
+  if (excludeReservationId) await loadModifyExcludeContext(supabaseClient, store_id, excludeReservationId)
+  const checked = await requireOpenSlot(supabaseClient, {
+    store_id,
+    date,
+    start: startDateTime,
+    end: endDateTime,
+    staff_id,
+    line_user_id,
+    excludeReservationId,
+    settings: storeSettings
+  })
   const { data: userHolds } = await supabaseClient
     .from('temporary_holds')
     .select('google_event_id')
@@ -382,9 +199,12 @@ async function createReservationWithCapacityCheck(params: CreateReservationWithC
     p_staff_id: staff_id || null,
     p_menu_id: menu_id || null,
     p_memo: memo || '',
-    p_registration_type: isManualRegistration ? 'manual' : 'line',
+    p_registration_type: params.isWebGuest ? 'web' : isManualRegistration ? 'manual' : 'line',
     p_quoted_amount: quoted_amount,
     p_exclude_reservation_id: excludeReservationId || null,
+    p_staff_mode: checked.staff_mode,
+    p_working: checked.working,
+    p_external: checked.external,
   })
 
   if (rpcError) {
@@ -454,7 +274,7 @@ Reservation ID: ${reservationId}
 【メモ】
 ${memo || 'なし'}
 ------------------
-LINE ID: ${line_user_id}
+${line_user_id.startsWith('MANUAL_WEB_') ? 'Web予約' : 'LINE ID: ' + line_user_id}
 `.trim()
 
     const eventId = await createGoogleEvent(googleClient, {
@@ -489,6 +309,7 @@ export type CreateReservationParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleCreateReservation(
@@ -555,6 +376,7 @@ export async function handleCreateReservation(
     real_name,
     furigana,
     isManualRegistration,
+    isWebGuest: params.isWebGuest,
     quoted_amount,
     preloadedGoogleClient: googleClient,
   })
@@ -581,7 +403,7 @@ export async function handleCreateReservation(
     googleClient,
   )
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id,
     line_user_id,
     reservation_id: reservationId,
@@ -672,6 +494,7 @@ export type CancelReservationParams = {
   store_id?: string
   line_user_id?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleCancelReservation(
@@ -688,7 +511,7 @@ export async function handleCancelReservation(
 
   const { data: reservation, error: fetchError } = await supabaseClient
     .from('reservations')
-    .select('google_event_id, store_id, line_user_id')
+    .select('google_event_id, store_id, line_user_id, status, start_time')
     .eq('id', reservation_id)
     .single()
 
@@ -706,12 +529,17 @@ export async function handleCancelReservation(
     throw new ClientVisibleError('自分の予約のみキャンセルできます', 403)
   }
 
-  const { error } = await supabaseClient
+  const cancellation = supabaseClient
     .from('reservations')
     .update({ status: 'cancelled' })
     .eq('id', reservation_id)
     .eq('store_id', reservation.store_id)
-
+  if (params.isWebGuest) {
+    cancellation.eq('line_user_id', line_user_id).eq('registration_type', 'web')
+      .eq('status', 'confirmed').gt('start_time', new Date().toISOString())
+  }
+  const { data: cancelled, error } = params.isWebGuest ? await cancellation.select('id').maybeSingle() : await cancellation
+  if (params.isWebGuest && !cancelled) throw new ClientVisibleError('予約を取り消せませんでした', 409)
   if (error) throw new ClientVisibleError(toErrorMessage(error))
 
   if (reservation?.google_event_id) {
@@ -725,7 +553,7 @@ export async function handleCancelReservation(
     }
   }
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id: reservation.store_id,
     line_user_id: reservation.line_user_id,
     reservation_id,
@@ -733,7 +561,17 @@ export async function handleCancelReservation(
     isManualRegistration,
   })
 
-  return new Response(JSON.stringify({ success: true, link_message }), {
+  // 店が受付中の予約を取り消したときだけ知らせる。お客様自身の取り消しは画面で伝える。
+  const notice = isManualRegistration && reservation.status === 'confirmed'
+    ? await notifyWebGuest(supabaseClient, {
+      store_id: reservation.store_id,
+      line_user_id: reservation.line_user_id,
+      kind: 'cancelled',
+      start: reservation.start_time,
+    })
+    : null
+
+  return new Response(JSON.stringify({ success: true, link_message, guest_notified: null, ...notice }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }
@@ -752,6 +590,7 @@ export type UpdateReservationParams = {
   real_name?: string
   furigana?: string
   isManualRegistration: boolean
+  isWebGuest?: boolean
 }
 
 export async function handleUpdateReservation(
@@ -762,7 +601,7 @@ export async function handleUpdateReservation(
   const {
     reservation_id,
     store_id,
-    line_user_id,
+    line_user_id: requestedUserId,
     date,
     time,
     staff_id,
@@ -798,9 +637,12 @@ export async function handleUpdateReservation(
     if (oldReservation.store_id !== store_id) {
       throw new ClientVisibleError('この予約は操作できません', 403)
     }
-  } else if (oldReservation.line_user_id !== line_user_id) {
+  } else if (oldReservation.line_user_id !== requestedUserId) {
     throw new ClientVisibleError('自分の予約のみ変更できます', 403)
   }
+  // Web予約は、店が変更しても元のお客様の予約のままにする。
+  const storeEditsWebGuest = isManualRegistration && isWebGuestId(oldReservation.line_user_id)
+  const line_user_id = storeEditsWebGuest ? oldReservation.line_user_id : requestedUserId
 
   const storeSettings = await getStoreSettings(supabaseClient, store_id)
   if (isPastDate(date, time)) throw new ClientVisibleError('過去の日付は予約できません')
@@ -854,20 +696,33 @@ export async function handleUpdateReservation(
     real_name,
     furigana,
     isManualRegistration,
+    isWebGuest: params.isWebGuest,
     quoted_amount: resolvedQuoted,
     excludeReservationId: reservation_id,
     preloadedGoogleClient: googleClient,
   })
 
-  // 新予約が成功したので旧予約をキャンセル
-  const { error: cancelError } = await supabaseClient
-    .from('reservations')
-    .update({ status: 'cancelled' })
-    .eq('id', reservation_id)
-    .eq('store_id', store_id)
+  // 登録の種類が「手動」に変わると、お客様のリンクから見えなくなる。
+  if (storeEditsWebGuest) {
+    const { error: typeError } = await supabaseClient
+      .from('reservations')
+      .update({ registration_type: 'web' })
+      .eq('id', newReservationId)
+      .eq('store_id', store_id)
+    if (typeError) console.error('Failed to keep web registration type:', typeError.message)
+  }
 
-  if (cancelError) {
-    console.error('Failed to cancel old reservation after new one created:', cancelError)
+  // Web予約では新旧の切り替えを予約作成のトランザクション内で行う。
+  if (!params.isWebGuest) {
+    const { error: cancelError } = await supabaseClient
+      .from('reservations')
+      .update({ status: 'cancelled' })
+      .eq('id', reservation_id)
+      .eq('store_id', store_id)
+
+    if (cancelError) {
+      console.error('Failed to cancel old reservation after new one created:', cancelError)
+    }
   }
 
   if (oldReservation?.google_event_id && googleClient) {
@@ -900,7 +755,7 @@ export async function handleUpdateReservation(
     googleClient,
   )
 
-  const link_message = await issueLinkMessage(supabaseClient, {
+  const link_message = params.isWebGuest ? null : await issueLinkMessage(supabaseClient, {
     store_id,
     line_user_id,
     reservation_id: newReservationId,
@@ -908,7 +763,11 @@ export async function handleUpdateReservation(
     isManualRegistration,
   })
 
-  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message }), {
+  const notice = storeEditsWebGuest
+    ? await notifyWebGuest(supabaseClient, { store_id, line_user_id, kind: 'updated', start: startDateTime })
+    : null
+
+  return new Response(JSON.stringify({ success: true, reservation_id: newReservationId, link_message, guest_notified: null, ...notice }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }

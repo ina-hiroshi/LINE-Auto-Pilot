@@ -10,7 +10,7 @@ export const autoResponsesTour: Tour<TabType> = {
       target: 'auto-responses.tabs',
       tab: 'keyword',
       title: '3つの設定',
-      body: '決まった言葉に決まった返事をする「キーワード応答」と、AI が自由に返事をする「AI基本設定」「AI学習データ」があります。AI の2つは Pro プランの機能です。',
+      body: '決まった言葉に決まった返事をする「キーワード応答」と、AI が自由に返事をする「AI基本設定」「AI学習データ」があります。AI の2つは Web プラン以上の機能で、LINE への自動返信は Pro プランで使えます。',
       placement: 'bottom',
     },
     {

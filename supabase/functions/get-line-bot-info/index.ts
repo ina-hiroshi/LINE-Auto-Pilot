@@ -4,6 +4,8 @@ import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { requireStoreAccess } from '../_shared/store-access.ts'
 import { buildStartTrialUpdate, isWaitingForConnection } from '../_shared/connection-trial.ts'
+import { planForPrice } from '../_shared/plan-utils.ts'
+import { parseAllowedPriceIds } from '../_shared/stripe-price-guard.ts'
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('Origin')
@@ -179,7 +181,12 @@ Deno.serve(async (req: Request) => {
           if (profile?.subscription_id) {
             const { stripe } = await import('../_shared/stripe-client.ts')
             const subscription = await stripe.subscriptions.retrieve(profile.subscription_id)
-            if (isWaitingForConnection(subscription)) {
+            const plan = planForPrice(
+              subscription.items.data[0].price.id,
+              parseAllowedPriceIds(Deno.env.get('STRIPE_PRICE_ID_WEB')),
+            )
+            // Web プランの無料期間は、LINE 連携ではなく予約ページの公開で始める。
+            if (plan === 'pro' && isWaitingForConnection(subscription)) {
               await stripe.subscriptions.update(
                 subscription.id,
                 buildStartTrialUpdate(Math.floor(Date.now() / 1000)),

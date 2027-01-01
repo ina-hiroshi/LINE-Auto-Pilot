@@ -52,7 +52,9 @@ function setup(options: SetupOptions = {}) {
   const handler = (op: QueryOp): QueryResult => {
     switch (op.table) {
       case 'stores':
-        return { data: { id: STORE_ID }, error: null }
+        return { data: { id: STORE_ID, web_enabled: true }, error: null }
+      case 'web_questions':
+        return { data: [{ id: 'q1', question: '駐車場は？', times: 2 }], count: 1, error: null } as QueryResult
       case 'auto_responses':
         return op.method === 'select' ? { data: rules, error: null } : { data: null, error: null }
       case 'ai_settings':
@@ -274,5 +276,35 @@ describe('自動応答（キーワード設定）', () => {
       expect(write.filters).toContainEqual({ op: 'eq', column: 'id', value: 'r1' })
       expect(write.filters).toContainEqual({ op: 'eq', column: 'store_id', value: STORE_ID })
     })
+  })
+})
+
+describe('答えられなかった質問', () => {
+  const open = (tab = 'questions') => render(<MemoryRouter initialEntries={['/auto-responses?tab=' + tab]}><AutoResponses /></MemoryRouter>)
+
+  it('独立したタブに出し、答えると資料を読み直す', async () => {
+    setup({ plan: 'web' })
+    open()
+    expect(await screen.findByText('駐車場は？')).toBeInTheDocument()
+    mock.supabase.rpc = vi.fn().mockResolvedValue({ data: true, error: null }) as never
+    const before = mock.findOps('knowledge_base').length
+    fireEvent.change(screen.getByLabelText('「駐車場は？」への答え'), { target: { value: '2台' } })
+    fireEvent.click(screen.getByRole('button', { name: '答えを保存する' }))
+    await waitFor(() => expect(mock.findOps('knowledge_base').length).toBe(before + 1))
+  })
+
+  it('AI学習データのタブには混ぜない', async () => {
+    setup({ plan: 'web' })
+    open('knowledge')
+    expect(await screen.findByRole('button', { name: /^答えられなかった質問/ })).toBeInTheDocument()
+    expect(screen.queryByText('駐車場は？')).toBeNull()
+  })
+
+  it('Freeでは出さない', async () => {
+    setup({ plan: 'free' })
+    open()
+    await screen.findByRole('button', { name: /AI学習データ/ })
+    expect(screen.queryByRole('button', { name: /答えられなかった質問/ })).toBeNull()
+    expect(screen.queryByText('駐車場は？')).toBeNull()
   })
 })

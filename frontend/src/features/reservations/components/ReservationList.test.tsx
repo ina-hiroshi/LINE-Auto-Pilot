@@ -46,7 +46,12 @@ function renderList(options: { reservations: Reservation[]; listFilter?: ListFil
 
   return { onListFilterChange, onReservationClick, onCancelClick, onStaffFilterChange }
 }
-
+it('予約経路を区別する', () => {
+    renderList({ reservations: [reservation({id:'w',start_time:NOW.toISOString(),registration_type:'web'}),reservation({id:'m',start_time:NOW.toISOString(),registration_type:'manual'}),reservation({id:'l',start_time:NOW.toISOString(),registration_type:'line'})] });
+    expect(screen.getByText('Web予約')).toBeTruthy();
+    expect(screen.getByText('手動登録')).toBeTruthy();
+    expect(screen.getByText('LINE予約')).toBeTruthy();
+  });
 /** 一覧に出ている顧客名 */
 const shownCustomers = () =>
   Array.from(document.querySelectorAll('[class*="divide-y"] > div, li'))

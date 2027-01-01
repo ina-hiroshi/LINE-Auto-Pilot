@@ -1,5 +1,6 @@
 // Using Deno.serve instead of @std/http/server
 import { createClient } from '@supabase/supabase-js'
+import { startCalendarWatch } from '../_shared/calendar-watch.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 
 Deno.serve(async (req: Request) => {
@@ -175,6 +176,13 @@ Deno.serve(async (req: Request) => {
       if (dbError) {
         console.error('Database Error:', dbError)
         throw dbError
+      }
+
+      // カレンダーでの変更を予約に反映するための登録。失敗しても連携は成功とし、毎日の更新でやり直す。
+      try {
+        await startCalendarWatch(supabaseClient, { user_id: user.id, calendar_id: 'primary' }, tokens.access_token)
+      } catch (watchError) {
+        console.error('Calendar watch failed:', watchError instanceof Error ? watchError.message : 'unknown')
       }
 
       return new Response(JSON.stringify({ success: true }), {

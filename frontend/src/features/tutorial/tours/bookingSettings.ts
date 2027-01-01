@@ -8,9 +8,9 @@ export const bookingSettingsTour: Tour<BookingPageTabId> = {
   steps: [
     {
       target: 'booking-settings.tabs',
-      tab: 'basic',
-      title: '予約ページの設定は5つ',
-      body: '基本設定、メニュー・スタッフの登録、デザイン、営業日、スタッフのシフトに分かれています。上から順に整えていくと迷いません。',
+      tab: 'share',
+      title: '予約ページの設定は6つ',
+      body: '「公開」でお客様に渡すURLを受け取り、残りの5つで予約の内容を整えます。左から順に見ていくと迷いません。',
       placement: 'bottom',
     },
     {

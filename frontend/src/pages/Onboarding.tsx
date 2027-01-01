@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { toErrorMessageAsync } from '../lib/errorUtils'
-import { PRO_PRICE_ID } from '../constants/stripe'
+import { PRO_PRICE_ID, WEB_PRICE_ID } from '../constants/stripe'
 import {
   User,
   LogOut,
@@ -66,7 +66,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
   })
 
   // プラン選択
-  const [selectedPlan, setSelectedPlan] = useState<'free' | 'pro' | 'executive'>('pro')
+  const [selectedPlan, setSelectedPlan] = useState<'free' | 'pro' | 'executive' | 'web'>('pro')
 
   // モニター特典（初期設定代行の無償提供）への同意。モニター確認画面で応募すると true になる。
   const [monitorConsent, setMonitorConsent] = useState(false)
@@ -137,13 +137,13 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           // ここから profiles.plan を書けるようにしておくと、決済せずに
           // 同じリクエストを送るだけで Pro になれてしまう。
           // 画面表示だけ先に進め、DB は Webhook の反映を待つ。
-          setCurrentPlan('pro')
+          setCurrentPlan(urlParams.get('plan') === 'web' ? 'web' : 'pro')
           
           // LINE設定ステップに直接進む
           setCurrentStep('line_setup')
           
           // 成功メッセージを表示
-          setToast({ isVisible: true, message: 'Proプランの決済が完了しました', type: 'success' })
+          setToast({ isVisible: true, message: 'プランのお申し込みが完了しました', type: 'success' })
         } catch (error) {
           console.error('Error updating plan:', error)
           setToast({ isVisible: true, message: 'プラン更新中にエラーが発生しました', type: 'error' })
@@ -701,7 +701,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
     // モニター特典に応募済みなのにFreeプランで完了してしまう事態を防ぐ安全弁。
     // 通常はPlanSelectStep側でFreeカードを選べなくしているため到達しないはずだが、
     // 状態の不整合が起きても登録がすり抜けないようここでも止める。
-    if (selectedPlan === 'free' && monitorConsent) {
+    if (selectedPlan !== 'pro' && monitorConsent) {
       setToast({
         isVisible: true,
         message: 'モニター特典はProプラン限定です。Proプランを選択してください。',
@@ -716,16 +716,16 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
       return
     }
 
-    if (selectedPlan === 'pro') {
-      // 既にProプランの場合はスキップ
-      if (currentPlan === 'pro') {
+    if (selectedPlan === 'pro' || selectedPlan === 'web') {
+      // 同じプランを契約済みならスキップ
+      if (currentPlan === selectedPlan || currentPlan === 'pro') {
         console.log('User already has Pro plan, skipping payment')
         // 決済を経由しないため Webhook が発火しない。既に課金中の相手なので
         // 「決済していないのに特典だけ渡る」問題は起きず、ここで付与してよい。
         if (monitorConsent && monitorApplicationId) {
           await grantMonitorBenefitImmediately(monitorApplicationId)
         }
-        setToast({ isVisible: true, message: '既にProプランをご利用中です', type: 'success' })
+        setToast({ isVisible: true, message: 'すでに有料プランをご利用中です', type: 'success' })
         setCurrentStep('line_setup')
         return
       }
@@ -751,8 +751,8 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            price_id: PRO_PRICE_ID,
-            return_url: window.location.origin + '/onboarding'
+            price_id: selectedPlan === 'web' ? WEB_PRICE_ID : PRO_PRICE_ID,
+            return_url: window.location.origin + '/onboarding?plan=' + selectedPlan
           }),
         })
 

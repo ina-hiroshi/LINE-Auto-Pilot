@@ -8,6 +8,7 @@ import { storeRoutes } from './storeRoutes'
 import TopPage from './pages/TopPage'
 import Onboarding from './pages/Onboarding'
 import Booking from './pages/Booking'
+import WebStore from './pages/WebStore'
 import BookingThemePreview from './pages/BookingThemePreview'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
@@ -228,6 +229,9 @@ function App() {
       <UserFeaturesProvider>
       <Routes>
         <Route path="/booking" element={<Booking />} />
+        <Route path="/s/:storeId" element={<WebStore />} />
+        <Route path="/s/:storeId/book" element={<WebStore />} />
+        <Route path="/s/:storeId/chat" element={<WebStore />} />
         {import.meta.env.DEV && <Route path="/booking-theme-preview" element={<BookingThemePreview />} />}
         <Route path="/member-card" element={<MemberCardLIFF />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -262,7 +266,7 @@ function App() {
               <p className="text-slate-600 font-medium">情報を確認中...</p>
             </div>
           } />
-        ) : hasStore === false || hasLineAccount === false ? (
+        ) : hasStore === false ? (
           <>
             <Route path="/onboarding" element={<Onboarding onComplete={handleSetupComplete} />} />
             <Route path="*" element={<Navigate to="/onboarding" replace />} />
@@ -270,7 +274,7 @@ function App() {
         ) : (
           <>
           {/* セットアップ済みでも管理者だけは登録フローを開ける（検証・改善用） */}
-          <Route path="/onboarding" element={<AdminOnboardingRoute onComplete={handleSetupComplete} />} />
+          <Route path="/onboarding" element={hasLineAccount === false ? <Onboarding onComplete={handleSetupComplete} /> : <AdminOnboardingRoute onComplete={handleSetupComplete} />} />
           <Route element={<TutorialProvider><Layout /></TutorialProvider>}>
             {storeRoutes()}
             <Route path="/dev" element={<AdminDashboard />} />

@@ -44,7 +44,7 @@ export default function FeatureReservation() {
         },
         {
           title: '入った予約は、一覧とカレンダーで確かめられます',
-          lead: '管理画面では、入った予約を一覧で見られます。Proプランでは、日・週・月のカレンダー表示とGoogleカレンダーとの同期も使えます。',
+          lead: '管理画面では、入った予約を一覧で見られます。Webプラン以上では、日・週・月のカレンダー表示とGoogleカレンダーとの同期も使えます。',
           body: (
             <AppWindow note="管理画面のカレンダー表示（表示例・Pro）">
               <WeekCalendarMini />

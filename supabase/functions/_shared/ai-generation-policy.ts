@@ -33,14 +33,14 @@ export function validatePreviewInput(message: unknown, settings: unknown) {
 }
 
 /** 管理者のプランではなく、利用する店舗のオーナーのプランを確認する。 */
-export async function requirePaidAiPlan(admin: SupabaseClient, storeId: string): Promise<void> {
+export async function requirePaidAiPlan(admin: SupabaseClient, storeId: string, allowed: (plan: string | null | undefined) => boolean = isPaidPlan): Promise<void> {
   const { data: store, error: storeError } = await admin.from('stores')
     .select('owner_id').eq('id', storeId).single()
   if (storeError || !store) throw new ClientVisibleError('店舗が見つかりません', 404)
   const { data: plan, error } = await admin.rpc('effective_plan', { p_user_id: store.owner_id })
   if (error) throw new ClientVisibleError('プランを確認できませんでした', 503)
-  if (!isPaidPlan(plan)) {
-    throw new ClientVisibleError('AI機能はProプラン以上でご利用いただけます', 403)
+  if (!allowed(plan)) {
+    throw new ClientVisibleError(allowed === isPaidPlan ? 'AI機能はProプラン以上でご利用いただけます' : 'AI機能はWebプラン以上でご利用いただけます', 403)
   }
 }
 

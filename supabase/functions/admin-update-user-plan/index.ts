@@ -3,7 +3,7 @@ import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 import { isAdminUser } from '../_shared/admin-check.ts'
 
-const ALLOWED_PLANS = ['free', 'pro', 'executive'] as const
+const ALLOWED_PLANS = ['free', 'web', 'pro', 'executive'] as const
 type AllowedPlan = (typeof ALLOWED_PLANS)[number]
 
 function isUuid(s: string): boolean {

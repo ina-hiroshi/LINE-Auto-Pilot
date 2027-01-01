@@ -1,6 +1,7 @@
 // Using Deno.serve instead of @std/http/server
 import { createClient } from '@supabase/supabase-js'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { startCalendarWatch } from '../_shared/calendar-watch.ts'
 import { safeErrorResponse } from '../_shared/error-utils.ts'
 
 Deno.serve(async (req: Request) => {
@@ -136,57 +137,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'watch') {
       const calendarId = url.searchParams.get('calendar_id') || 'primary'
-      const channelId = crypto.randomUUID()
-      // google-calendar-webhook は x-goog-channel-id ヘッダだけで通知元を
-      // 特定しており、Googleからの通知であることを検証していなかった。
-      // Googleの推奨に従い、watch開始時にトークンを発行してGoogleに渡し、
-      // Webhook側で X-Goog-Channel-Token として返ってくる値を照合する。
-      const channelToken = crypto.randomUUID()
-      const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-      const webhookUrl = `${supabaseUrl}/functions/v1/google-calendar-webhook`
-
-      console.log(`Starting watch for calendar: ${calendarId}, webhook: ${webhookUrl}`)
-
-      const watchResponse = await fetch(
-        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/watch`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            id: channelId,
-            type: 'web_hook',
-            address: webhookUrl,
-            token: channelToken,
-          })
-        }
+      const watchData = await startCalendarWatch(
+        supabaseClient, { ...settings, user_id: user.id, calendar_id: calendarId }, accessToken,
       )
-
-      const watchData = await watchResponse.json()
-
-      if (watchData.error) {
-        console.error('Google Watch Error:', watchData)
-        throw new Error(`Google Watch Error: ${watchData.error.message}`)
-      }
-
-      // Save channel info to DB
-      const { error: updateError } = await supabaseClient
-        .from('google_calendar_settings')
-        .update({
-          calendar_id: calendarId,
-          channel_id: watchData.id,
-          channel_token: channelToken,
-          resource_id: watchData.resourceId,
-          expiration: watchData.expiration,
-          sync_token: null // Reset sync token on new watch
-        })
-        .eq('user_id', user.id)
-
-      if (updateError) {
-        throw new Error(`Database Error: ${updateError.message}`)
-      }
 
       return new Response(JSON.stringify({ success: true, data: watchData }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -9,7 +9,7 @@ import BookingScreenPreview, { type BookingPreviewScreen } from '../components/b
 import { PhoneFrame } from '../components/site/LinePhone'
 import { LeaderRow, Slip, Stamp, SlipNumbers } from '../components/site/Receipt'
 import TryTag from '../components/site/TryTag'
-import { FEATURES, LINE_DEMO_URL, PLANS, SETUP_SERVICE_PRICE, CONTACT_MAIL } from '../components/site/siteData'
+import { AI_LIMIT_NOTE, FEATURES, LINE_DEMO_URL, PLANS, SETUP_SERVICE_PRICE, CONTACT_MAIL } from '../components/site/siteData'
 import { recordSiteClick } from '../lib/sitePageViews'
 import { btnInk, btnOutline, btnPrimary, textLink, wrap } from '../components/site/ui'
 import { DESIGN_THEMES } from '../constants/designThemes'
@@ -233,7 +233,7 @@ function FeatureMenu() {
             ))}
           </ul>
           <div className="slip-rule my-4" />
-          <LeaderRow label="Proプラン（すべての機能）" value="¥4,980 / 月" strong />
+          <LeaderRow label="Proプラン（すべての機能）" value="¥2,980 / 月" strong />
           <p className="mt-1 text-right font-slip text-[12px] text-ink-soft">連携の日から30日間無料</p>
         </Slip>
       </div>
@@ -436,7 +436,7 @@ function Campaign() {
             <div>
               <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-[2.6rem]">Proプランを30日間無料で</h2>
               <p className="mt-4 max-w-lg text-[16px] font-medium leading-[1.85]">
-                リリース記念として、初めてお申し込みの方はProプラン<span className="whitespace-nowrap">（通常 月額¥4,980）</span>のすべての機能を、LINE公式アカウントとの連携が済んだ日から30日間無料で試せます。連携が済むまで料金はかかりません。登録したデータは、そのまま続けて使えます。
+                リリース記念として、初めてお申し込みの方はProプラン<span className="whitespace-nowrap">（通常 月額¥2,980）</span>のすべての機能を、LINE公式アカウントとの連携が済んだ日から30日間無料で試せます。連携が済むまで料金はかかりません。登録したデータは、そのまま続けて使えます。
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <a href="#auth" onClick={() => recordSiteClick('signup')} className={btnInk}>
@@ -467,6 +467,7 @@ function Campaign() {
 function Pricing() {
   const plans = [
     { ...PLANS.free, note: '登録してすぐ使えます', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnOutline} w-full`}>無料で始める</a> },
+    { ...PLANS.web, note: '公開の日から30日間無料', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnOutline} w-full`}>30日間無料で試す</a> },
     { ...PLANS.pro, note: '連携の日から30日間無料', action: <a href="#auth" onClick={() => recordSiteClick('signup')} className={`${btnPrimary} w-full`}>30日間無料で試す</a>, featured: true },
     { ...PLANS.executive, note: '準備中です', action: <a href={`mailto:${CONTACT_MAIL}`} className={`${btnOutline} w-full`}>問い合わせる</a> },
   ]
@@ -476,10 +477,10 @@ function Pricing() {
         <div className="max-w-2xl">
           <h2 className="text-3xl font-black leading-snug tracking-[-0.02em] sm:text-4xl">料金</h2>
           <p className="mt-5 text-[17px] leading-[1.9] text-ink-soft">
-            無料プランで始めて、必要になったらProプランに切り替えられます。金額は税込、月ごとのお支払いです。
+            無料プランで始めて、必要になったらWebプランかProプランに切り替えられます。金額は税込、月ごとのお支払いです。
           </p>
         </div>
-        <div className="mt-14 grid items-start gap-8 md:grid-cols-3">
+        <div className="mt-14 grid items-start gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {plans.map((p) => (
             <div key={p.name} className={'featured' in p && p.featured ? 'md:-mt-4' : ''}>
               <Slip className={`py-8 ${'featured' in p && p.featured ? 'ring-0' : ''}`}>
@@ -488,7 +489,7 @@ function Pricing() {
                   {'featured' in p && p.featured && <span className="rounded-sm bg-ink px-2 py-0.5 text-[12px] font-bold text-paper">おすすめ</span>}
                 </div>
                 <p className="mt-4">
-                  <span className="font-slip text-[40px] font-bold leading-none tracking-tight">{p.price}</span>
+                  <span className="font-slip text-[32px] font-bold leading-none tracking-tight">{p.price}</span>
                   <span className="ml-1 text-[14px] text-ink-soft">/ 月</span>
                 </p>
                 <p className="mt-2 font-slip text-[13px] text-primary-800">{p.note}</p>
@@ -506,6 +507,7 @@ function Pricing() {
             </div>
           ))}
         </div>
+        <p className="mt-8 text-[14px] leading-relaxed text-ink-soft">{AI_LIMIT_NOTE}</p>
       </div>
     </section>
   )

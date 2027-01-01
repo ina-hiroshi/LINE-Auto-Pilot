@@ -30,7 +30,7 @@
   - **Source of Truth**: Google カレンダーを「正」とする。
   - **同期フロー**:
     1.  **LINE/Web 予約**: `booking` 関数 -> Google Calendar API (Insert) -> Supabase (Insert)。
-    2.  **Google 変更**: Google Webhook -> `google-calendar-webhook` 関数 -> Supabase (Upsert/Delete)。
+    2.  **Google 変更**: Google Webhook -> `google-calendar-webhook` 関数 -> Supabase（結び付いた受付中の予約の時刻の変更・取り消し）。通知の登録は `renew-calendar-watch` が毎日更新する。
     3.  **増分同期**: `sync_token` を使用して差分のみを取得・反映。
 
 - **AI チャットボット (RAG)**:

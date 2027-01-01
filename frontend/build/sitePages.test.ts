@@ -53,7 +53,7 @@ describe('renderLlmsTxt', () => {
   it('機能ページ・料金・モニター・よくある質問を載せる', () => {
     for (const f of FEATURES) expect(txt).toContain(`(https://itoguchi-app.jp${f.path})`)
     for (const f of FAQ) expect(txt).toContain(f.q)
-    expect(txt).toContain('¥4,980')
+    expect(txt).toContain('¥2,980')
     expect(txt).toContain('https://itoguchi-app.jp/monitor')
   })
   it('モニターの残り枠のように実行時に変わる数は載せない', () => {

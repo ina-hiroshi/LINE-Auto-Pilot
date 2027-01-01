@@ -60,3 +60,10 @@ Deno.test('上限超過・RPC障害・不正な応答では生成を許可しな
     assertEquals(failure.statusCode, status)
   }
 })
+
+Deno.test('Webチャットの判定を渡すと、Webプランも許可する', async () => {
+  const { hasWebFeatures } = await import('./plan-utils.ts')
+  await requirePaidAiPlan(planClient('web').admin, 'store', hasWebFeatures)
+  await assertRejects(() => requirePaidAiPlan(planClient('web').admin, 'store'), ClientVisibleError)
+  await assertRejects(() => requirePaidAiPlan(planClient('free').admin, 'store', hasWebFeatures), ClientVisibleError)
+})

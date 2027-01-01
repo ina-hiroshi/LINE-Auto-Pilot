@@ -398,6 +398,9 @@ verify_jwt = false
 [functions.create-portal-session]
 verify_jwt = false
 
+[functions.manage-plan]
+verify_jwt = false
+
 [functions.create-setup-checkout]
 verify_jwt = false
 
@@ -482,6 +485,10 @@ verify_jwt = false
 [functions.google-calendar]
 verify_jwt = false
 
+# カレンダーの通知の登録し直し。pg_cron（日次、x-cron-secretのみ）が呼ぶ。
+[functions.renew-calendar-watch]
+verify_jwt = false
+
 [functions.manual-reply]
 verify_jwt = false
 
@@ -538,4 +545,8 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.ec-site-chat]
+verify_jwt = false
+
+# Resend から宛先不明の知らせを受ける。JWT は付かないので、関数内で署名（RESEND_WEBHOOK_SECRET）を確かめる。
+[functions.resend-webhook]
 verify_jwt = false

@@ -7,6 +7,7 @@ import { generateAIResponse } from '../_shared/ai-reply.ts'
 // Helper to generate AI response using Gemini API
 import { requireStoreAccess } from '../_shared/store-access.ts'
 import { validatePreviewInput, requirePaidAiPlan, reserveAiGeneration } from '../_shared/ai-generation-policy.ts'
+import { hasWebFeatures } from '../_shared/plan-utils.ts'
 
 
 Deno.serve(async (req: Request) => {
@@ -46,7 +47,7 @@ Deno.serve(async (req: Request) => {
     if (!access.ok) return access.response
 
     const validated = validatePreviewInput(message, ai_settings)
-    await requirePaidAiPlan(supabase, store_id)
+    await requirePaidAiPlan(supabase, store_id, hasWebFeatures)
     await reserveAiGeneration(supabase, store_id, 'ai-chat-preview')
     const reply = await generateAIResponse(geminiApiKey, validated.message, validated.settings, store_id, supabase)
 

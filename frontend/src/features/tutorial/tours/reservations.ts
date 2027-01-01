@@ -17,7 +17,7 @@ export const reservationsTour: Tour<ReservationsTab> = {
       target: 'reservations.view-toggle',
       tab: 'bookings',
       title: 'リストとカレンダーの表示',
-      body: '予約を一覧で見るか、カレンダーで見るかを選べます。カレンダー表示と Google カレンダー連携は Pro プランの機能です。',
+      body: '予約を一覧で見るか、カレンダーで見るかを選べます。カレンダー表示と Google カレンダー連携は Web プラン以上の機能です。',
       placement: 'bottom',
     },
     {

@@ -1,10 +1,14 @@
-import { Layout, Palette, Smartphone, Edit, Trash2, User, Clock, Users, Calendar, Settings, List, CalendarDays, UserCheck, UtensilsCrossed, Upload, Lock, Image as ImageIcon } from 'lucide-react'
+import { Globe, Palette, Plus, Edit, Trash2, User, Settings, List, CalendarDays, UserCheck, Upload } from 'lucide-react'
 import { useMemo, useState, useRef, useCallback } from 'react'
 import type { RefObject, ChangeEvent, DragEvent } from 'react'
 import type { BookingSettings, BookingSystemType, Menu, Staff } from '../types'
 import { BusinessDaysTab } from './BusinessDaysTab'
 import { StaffShiftTab } from './StaffShiftTab'
 import { DESIGN_THEMES } from '../../../constants/designThemes'
+import PhonePreview from '../../../components/PhonePreview'
+import Switch from '../../../components/Switch'
+import WebPublishing from '../../../components/WebPublishing'
+import type { WebDestination } from '../../../components/webDestinations'
 import ProBadge from '../../../components/ProBadge'
 import { UnderlineTabs } from '../../../components/UnderlineTabs'
 import ProUpgradeButton from '../../../components/ProUpgradeButton'
@@ -50,7 +54,7 @@ const PRESET_COLORS = [
   { name: 'ピンク', color: '#EC4899' },
   { name: 'ブラック', color: '#1F2937' },
 ]
-export type BookingPageTabId = 'basic' | 'items' | 'design' | 'business-days' | 'staff-shift'
+export type BookingPageTabId = 'share' | 'basic' | 'items' | 'design' | 'business-days' | 'staff-shift'
 
 interface BookingPageTabProps {
   /** 指定すると親がタブを制御する（画面ツアーがタブを切り替えるため）。省略時は内部の state で動く */
@@ -82,6 +86,13 @@ const BOOKING_SYSTEM_TYPES: { id: BookingSystemType; name: string; desc: string 
   { id: 'restaurant', name: '飲食店', desc: '人数・コース選択' }
 ]
 
+/** お客様が予約のときに選ぶ項目 */
+const BOOKING_OPTIONS = [
+  { key: 'booking_enable_party_size', label: '人数', desc: '来店する人数を選べます' },
+  { key: 'booking_enable_staff', label: '担当者', desc: '担当スタッフを指名できます' },
+  { key: 'booking_enable_menu', label: 'メニュー・コース', desc: 'メニューやコースを選べます' },
+] as const
+
 const SLOT_OPTIONS = [15, 30, 60]
 
 export function BookingPageTab({
@@ -109,6 +120,8 @@ export function BookingPageTab({
   const activeTab = controlledTab ?? internalTab
   const setActiveTab = onActiveTabChange ?? setInternalTab
   const bookingUrl = useMemo(() => `/booking${storeId ? `?store_id=${storeId}` : ''}`, [storeId])
+  const [webPage, setWebPage] = useState<WebDestination | null>(null)
+  const shownPage = activeTab === 'share' ? webPage : null
   const [uploading, setUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -257,9 +270,10 @@ export function BookingPageTab({
           onChange={setActiveTab}
           justifyBetween
           items={[
+            { id: 'share', label: '公開', icon: Globe },
             { id: 'basic', label: '基本設定', icon: Settings },
-            { id: 'items', label: 'メニュー・スタッフ登録', icon: List },
-            { id: 'design', label: 'デザイン設定', icon: Palette },
+            { id: 'items', label: 'メニュー・スタッフ', icon: List },
+            { id: 'design', label: 'デザイン', icon: Palette },
             {
               id: 'business-days',
               label: '営業日',
@@ -276,21 +290,19 @@ export function BookingPageTab({
         />
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6">
-      <div className="space-y-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 gap-12 pt-2 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
           {/* 左カラム：設定 */}
-          <div className="space-y-8">
-            
+          <div className="min-w-0 max-w-3xl space-y-12">
+            {activeTab === 'share' && storeId && <WebPublishing storeId={storeId} onPreview={setWebPage} />}
+
             {/* 基本設定タブ */}
             {activeTab === 'basic' && (
               <>
                 {/* 予約システムタイプ (プリセット選択) */}
                 <div data-tour="booking-settings.type" className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                    <Layout size={16} /> 予約システムタイプ
+                  <h3 className="text-lg font-bold text-gray-900">予約の受け付け方
                   </h3>
-                  <p className="text-xs text-gray-500 -mt-2">プリセットを選ぶと、下の機能が自動でON/OFFされます。</p>
+                  <p className="-mt-3 text-sm text-gray-600">お店に近いものを選ぶと、下の「お客様が選ぶ項目」が自動で切り替わります。</p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {BOOKING_SYSTEM_TYPES.map((type) => (
                       <label
@@ -336,97 +348,33 @@ export function BookingPageTab({
 
                 {/* 機能カスタマイズ（トグルスイッチ） */}
                 <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                    <Settings size={16} /> 予約オプション機能
+                  <h3 className="text-lg font-bold text-gray-900">お客様が選ぶ項目
                   </h3>
-                  <p className="text-xs text-gray-500 -mt-2">予約時に表示する項目を個別にON/OFFできます。</p>
+                  <p className="-mt-3 text-sm text-gray-600">必要な項目だけを入れます。</p>
                   
-                  <div className="space-y-3">
-                    {/* 人数選択 */}
-                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="flex items-center gap-3">
-                        <Users size={20} className="text-gray-600" />
+                  <div className="divide-y divide-gray-200 border-y border-gray-200">
+                    {BOOKING_OPTIONS.map((option) => (
+                      <div key={option.key} className="flex items-center justify-between gap-4 py-3">
                         <div>
-                          <div className="font-semibold text-sm text-gray-800">人数選択</div>
-                          <div className="text-xs text-gray-500">予約時に来店人数を選択できます</div>
+                          <p className="text-sm font-bold text-gray-900">{option.label}</p>
+                          <p className="text-sm text-gray-600">{option.desc}</p>
                         </div>
+                        <Switch label={`${option.label}を選べるようにする`} checked={!!bookingSettings[option.key]} onChange={() => onBookingSettingsChange({ ...bookingSettings, [option.key]: !bookingSettings[option.key] })} />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onBookingSettingsChange({ ...bookingSettings, booking_enable_party_size: !bookingSettings.booking_enable_party_size })}
-                        className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-                          bookingSettings.booking_enable_party_size ? 'bg-primary-500' : 'bg-gray-300'
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-200 ${
-                            bookingSettings.booking_enable_party_size ? 'translate-x-6' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {/* 担当者選択 */}
-                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="flex items-center gap-3">
-                        <User size={20} className="text-gray-600" />
-                        <div>
-                          <div className="font-semibold text-sm text-gray-800">担当者選択</div>
-                          <div className="text-xs text-gray-500">予約時に担当スタッフを指名できます</div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onBookingSettingsChange({ ...bookingSettings, booking_enable_staff: !bookingSettings.booking_enable_staff })}
-                        className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-                          bookingSettings.booking_enable_staff ? 'bg-primary-500' : 'bg-gray-300'
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-200 ${
-                            bookingSettings.booking_enable_staff ? 'translate-x-6' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {/* メニュー/コース選択 */}
-                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="flex items-center gap-3">
-                        <UtensilsCrossed size={20} className="text-gray-600" />
-                        <div>
-                          <div className="font-semibold text-sm text-gray-800">メニュー/コース選択</div>
-                          <div className="text-xs text-gray-500">予約時にメニューやコースを選択できます</div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onBookingSettingsChange({ ...bookingSettings, booking_enable_menu: !bookingSettings.booking_enable_menu })}
-                        className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-                          bookingSettings.booking_enable_menu ? 'bg-primary-500' : 'bg-gray-300'
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-200 ${
-                            bookingSettings.booking_enable_menu ? 'translate-x-6' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* 枠設定（スロット刻み/同時枠） */}
+                {/* 枠設定（枠の間隔/同時枠） */}
                 <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                    <Clock size={16} /> 枠生成設定
+                  <h3 className="text-lg font-bold text-gray-900">予約枠
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">スロット刻み</label>
+                      <label className="block mb-1.5 text-sm font-medium text-gray-700">枠の間隔</label>
                       <select
-                        className="w-full border rounded-lg p-2 text-sm"
+                        className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm"
                         value={bookingSettings.slot_interval_minutes}
                         onChange={(e) => onBookingSettingsChange({ ...bookingSettings, slot_interval_minutes: parseInt(e.target.value, 10) || 15 })}
                       >
@@ -438,33 +386,31 @@ export function BookingPageTab({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">基本同時受付上限</label>
+                      <label className="block mb-1.5 text-sm font-medium text-gray-700">同じ時間に受ける件数</label>
                       <div className="flex items-center gap-2">
-                        <Users size={16} className="text-gray-500" />
                         <input
                           type="number"
                           min={1}
-                          className="w-full border rounded-lg p-2 text-sm"
+                          className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm"
                           value={bookingSettings.capacity_per_slot}
                           onChange={(e) => onBookingSettingsChange({ ...bookingSettings, capacity_per_slot: Math.max(1, parseInt(e.target.value, 10) || 1) })}
                         />
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">メニュー個別設定がある場合はそちらを優先します。</p>
+                      <p className="text-xs text-gray-500 mt-1">メニューごとの定員があれば、そちらを優先します。</p>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">予約受付期間</label>
+                      <label className="block mb-1.5 text-sm font-medium text-gray-700">予約受付期間</label>
                       <div className="flex items-center gap-2">
-                        <Calendar size={16} className="text-gray-500" />
                         <input
                           type="number"
                           min={1}
                           max={365}
-                          className="w-full border rounded-lg p-2 text-sm"
+                          className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm"
                           value={bookingSettings.max_booking_days || 60}
                           onChange={(e) => onBookingSettingsChange({ ...bookingSettings, max_booking_days: Math.max(1, parseInt(e.target.value, 10) || 60) })}
                         />
-                        <span className="text-sm text-gray-600">日先まで</span>
+                        <span className="shrink-0 text-sm text-gray-600">日先まで</span>
                       </div>
                     </div>
                   </div>
@@ -478,26 +424,26 @@ export function BookingPageTab({
                 {/* スタッフ管理 */}
                 <div data-tour="booking-settings.menus" className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                      <User size={16} /> スタッフ管理
+                    <h3 className="text-lg font-bold text-gray-900">スタッフ
                     </h3>
                     <button
                       type="button"
                       onClick={onAddStaff}
-                      className="text-xs bg-white border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50 flex items-center gap-1"
+                      aria-label="スタッフを追加"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50"
                     >
-                      + 追加
+                      <Plus size={16} aria-hidden /> 追加
                     </button>
                   </div>
                   
                   {staffList.length === 0 ? (
-                    <div className="text-sm text-gray-400 text-center py-4 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                      スタッフが登録されていません
+                    <div className="border-y border-gray-200 py-5 text-sm text-gray-600">
+                      まだ登録がありません。担当者を指名できるようにするときに追加します。
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="divide-y divide-gray-200 border-y border-gray-200">
                       {staffList.map((staff) => (
-                        <div key={staff.id} className="flex items-center justify-between p-3 bg-white border rounded-lg shadow-sm">
+                        <div key={staff.id} className="flex items-center justify-between gap-4 py-3">
                           <div className="flex items-center gap-3">
                             {staff.image_url ? (
                               <img src={staff.image_url} alt={staff.name} className="w-10 h-10 rounded-full object-cover" />
@@ -515,14 +461,16 @@ export function BookingPageTab({
                             <button
                               type="button"
                               onClick={() => onEditStaff(staff)}
-                              className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded"
+                              aria-label={`${staff.name}を編集`}
+                              className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-500 transition-colors hover:text-primary-600 hover:bg-primary-50 rounded"
                             >
                               <Edit size={16} />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteStaff(staff.id)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                              aria-label={`${staff.name}を削除`}
+                              className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-500 transition-colors hover:text-red-600 hover:bg-red-50 rounded"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -536,34 +484,34 @@ export function BookingPageTab({
                 {/* メニュー管理 */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                      <List size={16} /> メニュー管理
+                    <h3 className="text-lg font-bold text-gray-900">メニュー
                     </h3>
                     <button
                       type="button"
                       onClick={onAddMenu}
-                      className="text-xs bg-white border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50 flex items-center gap-1"
+                      aria-label="メニューを追加"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50"
                     >
-                      + 追加
+                      <Plus size={16} aria-hidden /> 追加
                     </button>
                   </div>
 
                   {menuList.length === 0 ? (
-                    <div className="text-sm text-gray-400 text-center py-4 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                      メニューが登録されていません
+                    <div className="border-y border-gray-200 py-5 text-sm text-gray-600">
+                      まだ登録がありません。追加すると、お客様が予約のときに選べます。
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="divide-y divide-gray-200 border-y border-gray-200">
                       {menuList.map((menu) => (
-                        <div key={menu.id} className="flex items-center justify-between p-3 bg-white border rounded-lg shadow-sm">
+                        <div key={menu.id} className="flex items-center justify-between gap-4 py-3">
                           <div>
                             <div className="font-medium text-sm">{menu.name}</div>
                             <div className="text-xs text-gray-500 flex items-center gap-2 mt-1">
                               <span>{menu.duration_minutes}分</span>
                               <span>¥{menu.price?.toLocaleString()}</span>
                               {menu.capacity_per_slot && (
-                                <span className="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded text-[10px]">
-                                  定員: {menu.capacity_per_slot}名
+                                <span className="text-gray-600">
+                                  定員 {menu.capacity_per_slot}名
                                 </span>
                               )}
                             </div>
@@ -572,14 +520,16 @@ export function BookingPageTab({
                             <button
                               type="button"
                               onClick={() => onEditMenu(menu)}
-                              className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded"
+                              aria-label={`${menu.name}を編集`}
+                              className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-500 transition-colors hover:text-primary-600 hover:bg-primary-50 rounded"
                             >
                               <Edit size={16} />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteMenu(menu.id)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                              aria-label={`${menu.name}を削除`}
+                              className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-500 transition-colors hover:text-red-600 hover:bg-red-50 rounded"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -597,12 +547,11 @@ export function BookingPageTab({
               <>
                 {/* Freeプラン制限表示（テーマ選択上部） */}
                 {!isPro && (
-                  <div className="mb-6 flex items-center justify-between bg-amber-50 p-4 rounded-lg border border-amber-200">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <Lock size={18} className="text-amber-600" />
                       <div>
-                        <p className="text-sm font-semibold text-amber-800">デザイン設定はProプラン限定です</p>
-                        <p className="text-xs text-amber-600 mt-0.5">Freeプランでは「シンプル」テーマのみ選択可能です</p>
+                        <p className="text-sm font-bold text-gray-900">デザインの変更はProプランで使えます</p>
+                        <p className="mt-1 text-sm text-gray-600">いまのプランでは「シンプル」のテーマを使えます。</p>
                       </div>
                     </div>
                     <ProUpgradeButton variant="small-button" label="アップグレード" />
@@ -610,12 +559,11 @@ export function BookingPageTab({
                 )}
 
                 {/* LIFFデザイン設定 */}
-                <div className="space-y-6">
+                <div className="space-y-12">
                   <div>
-                    <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                      <Palette size={16} /> デザインテーマ
+                    <h3 className="text-lg font-bold text-gray-900">デザインテーマ
                     </h3>
-                    <p className="text-xs text-gray-500 -mt-2 mb-4">テーマカラーを選択することで、配色を変更できます</p>
+                    <p className="mb-4 text-sm text-gray-600">予約ページ全体の雰囲気を選びます。</p>
                     <div className="grid grid-cols-2 gap-3">
                       {DESIGN_THEMES.map((t) => {
                         const isLocked = !isPro && t.id !== 'simple'
@@ -661,27 +609,11 @@ export function BookingPageTab({
                     </div>
                   </div>
 
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-100 space-y-4">
-                    {!isPro && (
-                      <div className="mb-4 bg-white p-4 rounded-lg border border-gray-200 space-y-3">
-                        <div className="flex items-center gap-2">
-                          <ProBadge />
-                          <span className="text-sm font-medium text-gray-700">カスタマイズ機能</span>
-                        </div>
-                        <div className="space-y-2 text-xs text-gray-600 pl-6">
-                          <p>• <strong>テーマカラー:</strong> ブランドカラーで予約ページをカスタマイズ</p>
-                          <p>• <strong>背景画像:</strong> 店舗の雰囲気に合わせた背景画像を設定</p>
-                        </div>
-                        <div className="pt-2">
-                          <ProUpgradeButton variant="small-button" label="Proプランにアップグレード" />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className={`space-y-6 ${!isPro ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+                  <div>
+                    <div className={`space-y-12 ${!isPro ? 'opacity-50 pointer-events-none select-none' : ''}`}>
                       <div>
                         <div className="flex items-center justify-between mb-3">
-                          <label className="block text-xs font-semibold text-gray-600">テーマカラー</label>
+                          <label className="block text-lg font-bold text-gray-900">テーマカラー</label>
                         </div>
                         
                         {/* プリセットカラー */}
@@ -719,7 +651,7 @@ export function BookingPageTab({
                               type="text"
                               value={bookingSettings.liff_theme_color}
                               onChange={(e) => onBookingSettingsChange({ ...bookingSettings, liff_theme_color: e.target.value })}
-                              className="border rounded-lg px-3 py-2 text-sm w-32 font-mono"
+                              className="h-11 w-32 rounded-lg border border-gray-300 bg-white px-3 font-mono text-sm"
                               placeholder="#00c3dc"
                             />
                             <div 
@@ -732,8 +664,8 @@ export function BookingPageTab({
 
                       <div>
                         <div className="flex items-center justify-between mb-3">
-                          <label className="block text-xs font-semibold text-gray-600 flex items-center gap-2">
-                            <ImageIcon size={14} /> ロゴ画像
+                          <label className="block text-lg font-bold text-gray-900">
+                            ロゴ画像
                           </label>
                         </div>
                         
@@ -859,48 +791,16 @@ export function BookingPageTab({
           </div>
 
           {/* 右カラム：プレビュー */}
-          <div data-tour="booking-settings.preview" className="lg:sticky lg:top-8 h-fit mt-8 lg:mt-0">
-            <div className="mb-4">
-              <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                <Smartphone size={16} /> プレビュー
-              </h3>
-              <p className="text-xs text-gray-500 mt-1 ml-6">
-                画面内で実際に操作して動作を確認できます
-              </p>
-            </div>
-
-            <div className="bg-gray-800 rounded-[3rem] p-4 border-4 border-gray-900 shadow-2xl max-w-[320px] mx-auto relative">
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-gray-800 rounded-b-xl z-20" />
-              
-              <div className="bg-white w-full h-[600px] rounded-[2rem] overflow-hidden relative">
-                {/* Preview Header */}
-                <div className="absolute top-0 left-0 right-0 h-14 bg-white border-b z-10 flex items-center justify-between px-4 pt-4">
-                  <div className="font-bold text-sm truncate">予約ページ</div>
-                  <button 
-                    type="button"
-                    onClick={onRefreshPreview}
-                    className="p-1 hover:bg-gray-100 rounded-full"
-                  >
-                    <Smartphone size={16} className="text-gray-500" />
-                  </button>
-                </div>
-
-                {/* Iframe Preview */}
-                <iframe
-                  ref={iframeRef}
-                  key={previewRefreshKey}
-                  src={bookingUrl}
-                  className="w-full h-full pt-14 pb-safe"
-                  title="Booking Preview"
-                />
-              </div>
-            </div>
-            <p className="text-center text-xs text-gray-500 mt-4">※実際の表示は端末により多少異なる場合があります</p>
+          <div data-tour="booking-settings.preview" className="h-fit xl:sticky xl:top-0">
+            <PhonePreview
+              src={shownPage?.path ?? bookingUrl}
+              caption={shownPage?.label ?? '予約フォーム'}
+              refreshKey={previewRefreshKey}
+              iframeRef={iframeRef}
+              onRefresh={onRefreshPreview}
+            />
           </div>
         </div>
-      </div>
-      </div>
-
     </div>
   )
 }

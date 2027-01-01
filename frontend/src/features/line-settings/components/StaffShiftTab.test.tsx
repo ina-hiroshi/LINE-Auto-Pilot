@@ -80,7 +80,7 @@ function setup(options: {
 
 /** 曜日ブロック */
 const dayBlock = (label: string) => {
-  const el = screen.getByText(label).closest('.p-3')
+  const el = screen.getByText(label).closest('[data-day]')
   if (!el) throw new Error(`${label} が見つからない`)
   return within(el as HTMLElement)
 }

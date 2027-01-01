@@ -5,6 +5,7 @@ import {
   connectionDeadline,
   hasStartedTrial,
   isWaitingForConnection,
+  waitingCheckoutText,
 } from './connection-trial.ts'
 
 const nowSec = Date.parse('2026-12-08T00:00:00.000Z') / 1000
@@ -49,4 +50,9 @@ Deno.test('hasStartedTrial: 連携後の試用開始日時がある場合だけ 
   assertEquals(hasStartedTrial({ metadata: { trial_started_at: '' } }), false)
   assertEquals(hasStartedTrial({ metadata: null }), false)
   assertEquals(hasStartedTrial({}), false)
+})
+
+Deno.test('決済画面の説明に、無料期間の数え方と期限を書く', () => {
+  assertEquals(waitingCheckoutText('web').submit.message, '予約ページを公開した日から30日間無料です。お申し込みから14日以内に公開しない場合は、料金をいただかずに解約されます。')
+  assertEquals(waitingCheckoutText('pro').submit.message, 'LINE公式アカウントと連携した日から30日間無料です。お申し込みから14日以内に連携しない場合は、料金をいただかずに解約されます。')
 })

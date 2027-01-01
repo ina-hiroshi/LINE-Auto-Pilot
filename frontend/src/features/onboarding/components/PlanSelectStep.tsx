@@ -1,7 +1,9 @@
 import { motion } from 'framer-motion'
+import { AI_LIMIT_NOTE, PLANS } from '../../../components/site/siteData'
+import { WEB_PRICE_ID } from '../../../constants/stripe'
 import { CreditCard, Loader2, ArrowRight, ArrowLeft, Check, Gift } from 'lucide-react'
 
-type PlanType = 'free' | 'pro' | 'executive'
+type PlanType = 'free' | 'web' | 'pro' | 'executive'
 
 interface PlanSelectStepProps {
   selectedPlan: PlanType
@@ -70,13 +72,13 @@ export default function PlanSelectStep({
               <div className="text-center mb-4">
                 <div className="text-4xl md:text-5xl font-bold text-yellow-300 mb-2">30日間無料</div>
                 <p className="text-primary-100">
-                  Proプラン（通常 ¥4,980/月）を、LINE公式アカウントとの連携が済んだ日から30日間お試しいただけます。連携が済むまで料金はかかりません。
+                  Webプラン（月額{PLANS.web.price}）は予約ページを公開した日から、Proプラン（月額{PLANS.pro.price}）はLINE公式アカウントとの連携が済んだ日から、30日間お試しいただけます。それまで料金はかかりません。お試しは、どちらか1回です。
                 </p>
               </div>
               <ul className="space-y-3">
                 <li className="flex items-start gap-2">
                   <Check className="w-5 h-5 text-yellow-300 shrink-0 mt-0.5" />
-                  <span>Proプランの全機能を<span className="font-bold text-yellow-300">30日間無料</span>で利用可能</span>
+                  <span>選んだプランの機能を<span className="font-bold text-yellow-300">30日間無料</span>で利用可能</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="w-5 h-5 text-yellow-300 shrink-0 mt-0.5" />
@@ -88,7 +90,7 @@ export default function PlanSelectStep({
         )}
 
         {/* プランカード */}
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-8 max-w-6xl mx-auto">
           {/* Free Plan。モニター特典に応募済みの場合は選択させない
               （特典の対象はProプランのみのため）。 */}
           <div
@@ -118,12 +120,7 @@ export default function PlanSelectStep({
               <span className="text-slate-500 ml-2">/月</span>
             </div>
             <ul className="space-y-4 mb-8 flex-1">
-              {[
-                '予約管理（無制限）',
-                '固定応答 10件',
-                'ポイントカード基本機能',
-                '※一部機能制限あり'
-              ].map((item, i) => (
+              {PLANS.free.items.map((item, i) => (
                 <li key={i} className="flex items-center text-slate-600">
                   <Check className="w-5 h-5 text-primary-500 mr-3 shrink-0" />
                   {item}
@@ -131,6 +128,41 @@ export default function PlanSelectStep({
               ))}
             </ul>
           </div>
+
+          {/* Web Plan。LINEを使わない店向け。モニター特典の対象はProだけなので、応募した人には選ばせない。 */}
+          <button
+            type="button"
+            aria-pressed={selectedPlan === 'web'}
+            disabled={monitorConsent || !WEB_PRICE_ID}
+            onClick={() => onSelectedPlanChange('web')}
+            className={`relative p-8 rounded-3xl transition-all flex flex-col text-left disabled:cursor-not-allowed disabled:opacity-60 ${
+              selectedPlan === 'web'
+                ? 'border-2 border-primary-500 bg-white shadow-xl'
+                : 'border border-slate-200 bg-white shadow-sm hover:shadow-md'
+            }`}
+          >
+            {selectedPlan === 'web' && (
+              <span className="absolute -top-3 -left-3 bg-primary-600 text-white p-2 rounded-full">
+                <Check size={20} aria-hidden="true" />
+              </span>
+            )}
+            <span className="block text-2xl font-bold text-slate-900 mb-2">Web</span>
+            <span className="block text-sm text-primary-800 mb-3">
+              {!WEB_PRICE_ID ? '準備中です' : hasUsedTrial ? 'LINEを使わないお店に' : '公開の日から30日間無料'}
+            </span>
+            <span className="flex items-baseline mb-8">
+              <span className="text-4xl font-bold text-slate-900">{PLANS.web.price}</span>
+              <span className="text-slate-500 ml-2">/月</span>
+            </span>
+            <span className="block space-y-4">
+              {PLANS.web.items.map((item) => (
+                <span key={item} className="flex items-center text-slate-700">
+                  <Check className="w-5 h-5 text-primary-600 mr-3 shrink-0" aria-hidden="true" />
+                  {item}
+                </span>
+              ))}
+            </span>
+          </button>
 
           {/* Pro Plan */}
           <div
@@ -161,17 +193,11 @@ export default function PlanSelectStep({
               </div>
             )}
             <div className="flex items-baseline mb-8">
-              <span className="text-4xl font-bold text-slate-900">¥4,980</span>
+              <span className="text-4xl font-bold text-slate-900">{PLANS.pro.price}</span>
               <span className="text-slate-500 ml-2">/月</span>
             </div>
             <ul className="space-y-4 mb-8 flex-1">
-              {[
-                '全機能解放',
-                'Googleカレンダー連携',
-                'デジタル会員証（フル機能）',
-                '無制限応答 & AI応答',
-                '詳細分析レポート'
-              ].map((item, i) => (
+              {PLANS.pro.items.map((item, i) => (
                 <li key={i} className="flex items-center text-slate-700 font-medium">
                   <Check className="w-5 h-5 text-primary-600 mr-3 shrink-0" />
                   {item}
@@ -207,6 +233,7 @@ export default function PlanSelectStep({
             </ul>
           </div>
         </div>
+        <p className="mt-6 text-sm text-slate-600">{AI_LIMIT_NOTE}</p>
       </div>
 
       {/* 検証用。毎回Stripeの決済を通さずに登録フローを最後まで確認するための導線。

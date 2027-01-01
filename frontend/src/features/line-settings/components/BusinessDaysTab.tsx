@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { getJstDayOfWeek } from '../../../lib/jstDate'
-import { Calendar as CalendarIcon, Clock, Plus, Copy, Trash2 } from 'lucide-react'
+import { Plus, Copy, Trash2 } from 'lucide-react'
 import { SpecialDateModal } from './SpecialDateModal'
 import type { BusinessHours } from '../types'
 
@@ -221,24 +221,23 @@ export function BusinessDaysTab({ storeId, onToast, onDataChange }: BusinessDays
   const calendarDays = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       {/* Business Hours Editor */}
       <div>
         <div className="flex items-center gap-2 mb-4">
-          <Clock className="w-5 h-5 text-primary-600" />
-          <h3 className="text-lg font-bold text-gray-800">営業時間設定</h3>
+          <h3 className="text-lg font-bold text-gray-900">営業時間設定</h3>
         </div>
         <p className="text-sm text-gray-600 mb-6">
           通常の営業日と営業時間を設定します。休業日は「休み」を選択してください。
         </p>
         
-        <div className="space-y-3">
+        <div className="divide-y divide-gray-200 border-y border-gray-200">
           {WEEKDAY_KEYS.map((day, index) => {
             const slots = businessHours[day] || []
             const isOpen = slots.length > 0
 
             return (
-              <div key={day} className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+              <div key={day} className="py-4">
                 <div className="flex flex-col sm:flex-row sm:items-start gap-3">
                   {/* Day Label & Toggle */}
                   <div className="flex items-center justify-between sm:w-24 sm:flex-col sm:items-start sm:gap-2">
@@ -266,7 +265,7 @@ export function BusinessDaysTab({ storeId, onToast, onDataChange }: BusinessDays
                               type="time"
                               value={slot.start}
                               onChange={(e) => handleTimeChange(day, slotIndex, 'start', e.target.value)}
-                              className="border rounded px-2 py-1 text-xs w-24"
+                              className="h-10 w-28 rounded-lg border border-gray-300 bg-white px-2 text-sm"
                               disabled={saving}
                             />
                             <span className="text-gray-400 text-xs">～</span>
@@ -274,7 +273,7 @@ export function BusinessDaysTab({ storeId, onToast, onDataChange }: BusinessDays
                               type="time"
                               value={slot.end}
                               onChange={(e) => handleTimeChange(day, slotIndex, 'end', e.target.value)}
-                              className="border rounded px-2 py-1 text-xs w-24"
+                              className="h-10 w-28 rounded-lg border border-gray-300 bg-white px-2 text-sm"
                               disabled={saving}
                             />
                             <button
@@ -325,14 +324,13 @@ export function BusinessDaysTab({ storeId, onToast, onDataChange }: BusinessDays
       {/* Store Calendar */}
       <div>
         <div className="flex items-center gap-2 mb-3">
-          <CalendarIcon className="w-5 h-5 text-primary-600" />
-          <h3 className="text-lg font-bold text-gray-800">営業カレンダー</h3>
+          <h3 className="text-lg font-bold text-gray-900">営業カレンダー</h3>
         </div>
         <p className="text-sm text-gray-600 mb-4">
           特別な休業日や営業時間が変更される日を設定します。
         </p>
         
-        <div className="bg-white rounded-lg border p-4">
+        <div>
           <div className="flex items-center justify-between mb-4">
             <button
               type="button"
@@ -348,7 +346,7 @@ export function BusinessDaysTab({ storeId, onToast, onDataChange }: BusinessDays
             >
               ◀
             </button>
-            <h4 className="text-lg font-bold text-gray-800">
+            <h4 className="text-lg font-bold text-gray-900">
               {currentYear}年 {currentMonth + 1}月
             </h4>
             <button
