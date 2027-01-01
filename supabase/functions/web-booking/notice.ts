@@ -60,12 +60,3 @@ export function noticeText(kind: NoticeKind, start: string | Date, store: Notice
   }
   return { subject, text: lines.join('\n') }
 }
-
-type LinkedReservation = { line_user_id: string; start_time: string }
-
-/** Googleカレンダーの予定に結び付いた、受付中のWeb予約。ほかの予約なら null */
-export async function linkedWebReservation(db: SupabaseClientType, storeId: string, eventId: string): Promise<LinkedReservation | null> {
-  const { data } = await db.from('reservations').select('line_user_id,start_time,status')
-    .eq('store_id', storeId).eq('google_event_id', eventId).maybeSingle()
-  return data && data.status === 'confirmed' && isWebGuestId(data.line_user_id) ? data : null
-}

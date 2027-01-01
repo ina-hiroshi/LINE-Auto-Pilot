@@ -485,6 +485,10 @@ verify_jwt = false
 [functions.google-calendar]
 verify_jwt = false
 
+# カレンダーの通知の登録し直し。pg_cron（日次、x-cron-secretのみ）が呼ぶ。
+[functions.renew-calendar-watch]
+verify_jwt = false
+
 [functions.manual-reply]
 verify_jwt = false
 

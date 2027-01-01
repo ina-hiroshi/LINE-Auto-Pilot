@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@^1.0.0'
 import { createFakeSupabase } from '../booking/handlers/testSupabase.ts'
 import { handleCancelReservation, handleUpdateReservation } from '../booking/handlers/reservation.ts'
-import { linkedWebReservation, noticeText, notifyWebGuest } from './notice.ts'
+import { noticeText, notifyWebGuest } from './notice.ts'
 
 const STORE = '11111111-1111-4111-8111-111111111111'
 const GUEST = '22222222-2222-4222-8222-222222222222'
@@ -91,9 +91,6 @@ Deno.test('店が変更したWeb予約は、お客様のリンクから見える
   })
 })
 
-Deno.test('Googleカレンダーの予定は、受付中のWeb予約だけを対象にする', async () => {
-  for (const [row, found] of [[{ line_user_id: WEB }, true], [{ line_user_id: 'U1' }, false], [{ line_user_id: WEB, status: 'cancelled' }, false]] as const) {
-    await world(row, async ({ db }) => assertEquals(await linkedWebReservation(db.client, STORE, 'e1') !== null, found))
-  }
+Deno.test('お客様のいない予約では知らせない', async () => {
   await world({}, async ({ db }) => assertEquals(await notifyWebGuest(db.client, { store_id: STORE, line_user_id: null, kind: 'cancelled', start: tomorrow() }), null))
 })
