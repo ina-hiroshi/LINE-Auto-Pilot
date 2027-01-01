@@ -21,7 +21,7 @@ function isEndingByCustomer(subscription: Subscription): boolean {
   return subscription.trial_start == null || subscription.cancel_at !== connectionDeadline(subscription.trial_start)
 }
 
-/** 無料期間の開始を待っている契約で、条件がそろっていれば数え始める。そろっていなければ何もしない。 */
+/** 無料期間の開始を待っている契約で、条件がそろっていれば数え始める。そろっていなければ何もせず、確かめたいちばん新しい契約を返す。 */
 export async function startTrialIfReady(
   subscriptions: Subscriptions,
   db: SupabaseClient,
@@ -29,16 +29,19 @@ export async function startTrialIfReady(
   subscription: Subscription,
   webPriceIds: string[],
   nowSec: number,
-): Promise<Subscription> {
-  if (!isWaitingForConnection(subscription)) return subscription
+): Promise<{ subscription: Subscription; started: boolean }> {
+  if (!isWaitingForConnection(subscription)) return { subscription, started: false }
   const plan = planForPrice(subscription.items.data[0].price.id, webPriceIds)
-  if (!(await isTrialReady(db, ownerId, plan))) return subscription
+  if (!(await isTrialReady(db, ownerId, plan))) return { subscription, started: false }
   // Stripe の通知は遅れて届くことがあるので、いまの契約で確かめ直す。
   const latest = await subscriptions.retrieve(subscription.id)
-  if (!isWaitingForConnection(latest) || latest.status !== 'trialing' || isEndingByCustomer(latest)) return subscription
-  return await subscriptions.update(subscription.id, buildStartTrialUpdate(nowSec), {
+  if (!isWaitingForConnection(latest) || latest.status !== 'trialing' || isEndingByCustomer(latest)) {
+    return { subscription: latest, started: false }
+  }
+  const updated = await subscriptions.update(subscription.id, buildStartTrialUpdate(nowSec), {
     idempotencyKey: `start-trial-${subscription.id}`,
   })
+  return { subscription: updated, started: true }
 }
 
 /** いまの契約の価格を替える。無料期間は引き継ぎ、支払い中の差額は日割りで次回の請求に入れる。 */

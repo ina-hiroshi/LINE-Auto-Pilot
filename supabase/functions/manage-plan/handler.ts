@@ -25,8 +25,8 @@ export function createHandler(db: SupabaseClient, subscriptions: Subscriptions, 
       if (body?.action === 'published') {
         if (!hasLiveSubscription(profile)) return json({ started: false })
         const current = await subscriptions.retrieve(profile.subscription_id)
-        const next = await startTrialIfReady(subscriptions, db, user.id, current, prices.web, Math.floor(Date.now() / 1000))
-        return json({ started: next !== current })
+        const { started } = await startTrialIfReady(subscriptions, db, user.id, current, prices.web, Math.floor(Date.now() / 1000))
+        return json({ started })
       }
       if (body?.action === 'change' && (body.plan === 'web' || body.plan === 'pro')) {
         await changePlan(subscriptions, profile, body.plan, prices)

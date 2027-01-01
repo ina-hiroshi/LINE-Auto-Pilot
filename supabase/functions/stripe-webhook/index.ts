@@ -5,6 +5,7 @@ import {
   connectionDeadline,
   hasStartedTrial,
   isWaitingForConnection,
+  needsConnectionDeadline,
   WAITING_KEY,
 } from '../_shared/connection-trial.ts'
 import { startTrialIfReady } from '../_shared/plan-change.ts'
@@ -302,16 +303,16 @@ Deno.serve(async (req: Request) => {
           if (typeof subscriptionId === 'string') {
             console.log('Fetching subscription details...');
             subscription = await stripe.subscriptions.retrieve(subscriptionId);
-            if (isWaitingForConnection(subscription) && subscription.cancel_at == null && subscription.trial_start != null) {
+            if (needsConnectionDeadline(subscription) && subscription.trial_start != null) {
               // 契約 ID を保存する前に連携や公開が済むと、その処理では試用を付け替えられない。
               // ここで確認し、照会や Stripe の更新に失敗したら 500 を返して Stripe に再送させる。
               const deadline = connectionDeadline(subscription.trial_start)
               if (userId) {
-                subscription = await startTrialIfReady(
+                subscription = (await startTrialIfReady(
                   stripe.subscriptions, supabase, userId, subscription, webPriceIds, Math.floor(Date.now() / 1000),
-                )
+                )).subscription
               }
-              if (isWaitingForConnection(subscription)) {
+              if (needsConnectionDeadline(subscription)) {
                 subscription = await stripe.subscriptions.update(subscriptionId, { cancel_at: deadline })
               }
             }

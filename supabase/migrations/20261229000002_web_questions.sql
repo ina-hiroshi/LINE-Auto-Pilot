@@ -25,7 +25,7 @@ begin
   declare
     cleaned text := p_question;
   begin
-    cleaned := regexp_replace(cleaned, E'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g');
+    cleaned := regexp_replace(cleaned, E'[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E0FFF]', '', 'g');
     cleaned := regexp_replace(cleaned, E'[\\s\u0001-\u001F\u007F-\u009F\u2028\u2029\u3000]+', ' ', 'g');
     cleaned := btrim(regexp_replace(cleaned, '(質問|回答)[ ：:︰﹕∶꞉ː˸]*[：:︰﹕∶꞉ː˸][ ：:︰﹕∶꞉ː˸]*', '\1 ', 'g'));
     IF cleaned = '' THEN
@@ -55,7 +55,8 @@ begin
     return false;
   END IF;
 
-  entry := '質問：' || target.question || E'\n回答：' || btrim(p_answer);
+  -- 質問はお客様の文なので「」で囲み、文の中の「」は替える。囲みの外に出て回答のふりをさせない。
+  entry := '質問：「' || translate(target.question, '「」', '『』') || E'」\n回答：' || btrim(p_answer);
 
   select coalesce(sum(char_length(extracted_text) + 2), 0) into used from public.knowledge_base where store_id = target.store_id and is_active;
 

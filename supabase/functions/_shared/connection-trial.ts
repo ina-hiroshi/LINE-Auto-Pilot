@@ -9,6 +9,8 @@ type Subscription = {
   metadata?: Record<string, string> | null
   cancel_at?: number | null
   trial_start?: number | null
+  status?: string
+  cancel_at_period_end?: boolean
 }
 
 export function buildWaitingSubscriptionData(nowSec: number) {
@@ -26,6 +28,11 @@ export function connectionDeadline(trialStartSec: number): number {
 
 export function isWaitingForConnection(sub: Subscription): boolean {
   return sub.metadata?.[WAITING_KEY] === 'true' && !hasStartedTrial(sub)
+}
+
+/** 連携や公開を待つ期限を、これから入れる契約か。本人が解約を予約した契約には上書きしない。 */
+export function needsConnectionDeadline(sub: Subscription): boolean {
+  return isWaitingForConnection(sub) && sub.status === 'trialing' && sub.cancel_at == null && !sub.cancel_at_period_end
 }
 
 export function buildStartTrialUpdate(nowSec: number) {

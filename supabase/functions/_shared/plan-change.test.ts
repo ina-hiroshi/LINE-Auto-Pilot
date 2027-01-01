@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@^1.0.0'
 import { createFakeSupabase } from '../booking/handlers/testSupabase.ts'
 import { ClientVisibleError } from './error-utils.ts'
+import { needsConnectionDeadline } from './connection-trial.ts'
 import { changePlan, hasLiveSubscription, startTrialIfReady } from './plan-change.ts'
 
 const now = Date.parse('2026-12-31T00:00:00Z') / 1000
@@ -50,7 +51,7 @@ Deno.test('待っている契約は、公開かLINE連携が済んだときだ�
       // deno-lint-ignore no-explicit-any
       const [id, params] = updates[0] as [string, any]
       assertEquals([id, params.trial_end, params.cancel_at], ['sub_1', now + 30 * 86400, ''])
-    } else assertEquals(result, sub)
+    } else assertEquals(result, { subscription: sub, started: false })
   }
   const { api, updates } = fake({})
   // deno-lint-ignore no-explicit-any
@@ -69,7 +70,9 @@ Deno.test('通知が古いときや、本人が解約を予約したときは、
   ] as const) {
     const { api, updates } = fake({ ...sub, ...latest })
     const result = await startTrialIfReady(api, db, 'u1', sub, prices.web, now)
-    assertEquals([updates.length, result === sub], starts ? [1, false] : [0, true])
+    assertEquals([updates.length, result.started], starts ? [1, true] : [0, false])
+    // 古い契約を返すと、呼び出し側が本人の解約予約を上書きする。
+    if (!starts) assertEquals([result.subscription, needsConnectionDeadline(result.subscription)], [{ ...sub, ...latest }, false])
   }
 })
 
